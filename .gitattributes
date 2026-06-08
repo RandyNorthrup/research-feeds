@@ -1,0 +1,14 @@
+# Normalize line endings to LF on commit; keep working tree consistent on Windows.
+* text=auto eol=lf
+
+# Lockfile is generated — collapse diffs.
+package-lock.json linguist-generated=true
+
+# Treat common binaries as binary.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary

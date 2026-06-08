@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+build/
+
+# Generated Next types
+next-env.d.ts
+
+# Test / coverage artifacts
+coverage/
+playwright-report/
+test-results/
+
+# Local data (SQLite volume — introduced in Milestone 2)
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# Environment files (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+
+# TypeScript build info
+*.tsbuildinfo

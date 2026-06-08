@@ -1,0 +1,20 @@
+services:
+  web:
+    build:
+      context: .
+    image: in-the-know:latest
+    container_name: in-the-know
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      LOG_LEVEL: info
+    ports:
+      - '3000:3000'
+    volumes:
+      # Persistent data location. Reserved here; the SQLite database lands on
+      # this volume in Milestone 2.
+      - in_the_know_data:/app/data
+
+volumes:
+  in_the_know_data:
