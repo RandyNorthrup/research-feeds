@@ -8,7 +8,12 @@ This file records **real, applied** changes only. Planned work lives in [PLAN.md
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- **PLAN:** resolved Milestone 2+ product decisions (2026-06-08) — hourly ingestion,
+  30-day retention, RSS as the active source, Bluesky adapter ships disabled (no account),
+  and OpenAI enrichment moved **into scope** as Milestone 5 (optional, default off).
+- **Docs:** README documents resuming on a fresh machine.
 
 ## [0.1.0] — 2026-06-08
 

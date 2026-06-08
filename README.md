@@ -25,7 +25,11 @@ social posts (Bluesky) for a catalog of topic **pillars**. You pick pillars into
 | CI | GitHub Actions |
 
 Planned for later milestones (not yet installed): SQLite (better-sqlite3) + Drizzle,
-`@atproto/api` (Bluesky), `rss-parser`, `node-cron`, `iron-session`. See PLAN.md §5.
+`@atproto/api` (Bluesky), `rss-parser`, `node-cron`, `iron-session`, `openai`. See PLAN.md §5.
+
+Confirmed scope (PLAN.md §1): hourly ingestion, 30-day retention, RSS as the active source,
+Bluesky adapter **ships disabled** (no account — enable later with a free app password), and
+optional OpenAI enrichment in Milestone 5 (default off).
 
 ## Requirements
 
@@ -38,6 +42,17 @@ Planned for later milestones (not yet installed): SQLite (better-sqlite3) + Driz
 ```bash
 npm ci          # reproducible install from package-lock.json
 cp .env.example .env
+```
+
+### Resuming on a fresh machine
+
+```bash
+git clone <repo-url> in_the_know && cd in_the_know
+nvm use                       # Node 24.13 (see .nvmrc)
+npm ci
+cp .env.example .env
+npx playwright install chromium   # needed for npm run test:e2e
+npm run quality:ci            # confirm the foundation is green locally
 ```
 
 ## Development commands
