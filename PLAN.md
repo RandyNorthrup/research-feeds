@@ -133,7 +133,7 @@ Gates are never bypassed to claim completion. A milestone's certification checkl
 
 ## 7. Milestones
 
-### Milestone 1 — Foundation & Quality Gates — **DONE (locally certified; 2 CI-only gates pending first push)**
+### Milestone 1 — Foundation & Quality Gates — **DONE — fully certified (local `quality:ci` + full CI pipeline green)**
 **Goal:** Production-grade project skeleton: strict tooling, all quality gates, docs, CI, Docker build, env validation, the pillar catalog, and a minimal real status UI + health endpoint. No DB, no auth, no ingestion (those are real features in later milestones, not stubbed here).
 
 **Scope / files:** all root config; `src/lib/config/*`; `src/lib/pillars/*`; `src/app/{layout,page,globals.css,not-found}`; `src/app/api/health/route.ts`; `tests/`; `Dockerfile`, `docker-compose.yml`, `.dockerignore`; `.github/workflows/ci.yml`; all docs + agent files.
@@ -169,12 +169,14 @@ Gates are never bypassed to claim completion. A milestone's certification checkl
 - [x] `test:e2e` green (2 tests, Playwright/chromium, standalone server)
 - [x] `build` green (standalone, no warnings)
 - [x] `security:audit` green at `high` (2 moderate postcss advisories accepted — see §9)
-- [~] `secrets:scan` — **CI-only** (gitleaks job in `.github/workflows/ci.yml`; no local binary)
-- [~] `docker build` — **CI-only** (docker job in CI; Docker not available on the dev host)
+- [x] `secrets:scan` — green in CI (gitleaks filesystem scan; run 27172758343)
+- [x] `docker build` — green in CI (run 27172758343; no local Docker, verified remotely)
 - [x] README/CHANGELOG/PLAN accurate, no stale claims
 
-Status: **foundation complete and locally certified.** The two CI-only gates (gitleaks,
-docker build) are configured and run on first push; they have not been executed locally.
+Status: **foundation complete and fully certified** — `quality:ci` green locally and the full
+CI pipeline (quality + docker build + gitleaks) green on GitHub (run 27172758343). Known
+non-blocking CI warning: `actions/checkout@v4` runs on Node 20 (GitHub deprecation notice);
+bump to a Node-24 action version during M4 hardening.
 
 ### Milestone 2 — Ingestion Engine (RSS + Bluesky) + Scheduler — **PLANNED**
 **Goal:** Real curation. Source adapters, ingestion orchestration, dedupe + keyword tagging, SQLite persistence, the **hourly** cron worker, a **30-day retention/prune** job, and the two-process container supervisor.

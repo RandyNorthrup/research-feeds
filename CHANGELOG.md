@@ -14,6 +14,9 @@ This file records **real, applied** changes only. Planned work lives in [PLAN.md
   30-day retention, RSS as the active source, Bluesky adapter ships disabled (no account),
   and OpenAI enrichment moved **into scope** as Milestone 5 (optional, default off).
 - **Docs:** README documents resuming on a fresh machine.
+- **CI:** regenerated `package-lock.json` (clean install) to satisfy `npm ci`; replaced the
+  gitleaks action with a deterministic filesystem scan. Full CI pipeline (quality + docker
+  build + secret scan) is green on GitHub.
 
 ## [0.1.0] — 2026-06-08
 
