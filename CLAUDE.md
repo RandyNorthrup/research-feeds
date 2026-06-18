@@ -1,46 +1,38 @@
 # CLAUDE.md
 
-Project-local guidance for Claude Code. The full, authoritative rules are in
-[AGENTS.md](AGENTS.md); the roadmap and milestone certification gates are in
-[PLAN.md](PLAN.md). Read both before non-trivial work. This file restates the essentials.
+Project-local guidance for Claude Code. The authoritative contributor rules are in
+[AGENTS.md](AGENTS.md). Current product state and certification are in [PLAN.md](PLAN.md).
 
-## What this is
+## Product
 
-Self-hosted, single-container curation dashboard. Scheduled jobs pull RSS articles and
-Bluesky posts for a catalog of topic **pillars**, filtered by operator-selected favorites.
-Stack: Next.js 16 / React 19 / TypeScript 6 (strict) / Node 24 / SQLite (from M2).
+In The Know is a personal home-desktop Docker curation dashboard. It pulls public RSS/Atom-style sources for topic pillars, stores items in SQLite, and presents a private interest feed.
 
-Current state: **Milestone 1 (Foundation)** — tooling, gates, catalog, status page, health
-endpoint, Docker, CI. Ingestion / dashboard / auth are later milestones. Do not document or
-imply features that do not exist yet.
+Current stack: Next.js 16, React 19, TypeScript 6 strict mode, Node 24, SQLite, Docker, Vitest, Playwright, and Lighthouse.
+
+Current app: public-feed ingestion, dashboard, source health, source quality, feedback, favorites, mute rules, OPML import/export, feed discovery, source suggestions, Docker worker, optional OpenAI curation, AI evals, prompt tools, similarity, draft export, backup, restore verification, metrics, and nonce CSP.
 
 ## Communication
 
-Caveman/terse status updates: short, direct, no filler — but never reduce code-comment,
-documentation, or architectural-rationale quality for brevity. Report changed files, gates
-run, failures, fixes, blockers.
+Caveman/terse status updates: short, direct, no filler. Keep code comments, documentation, tests, and architectural rationale precise.
 
-## Hard rules (see AGENTS.md for the full list)
+Report changed files, gates run, failures, fixes, and blockers.
 
-- Named/typed constants over magic values. No dead code, unused exports/files/deps, silent
-  fallbacks, fake/placeholder code, or out-of-test mock data.
-- No broad `any` / suppressed lint / ignored type errors without inline justification tracked
-  in PLAN.md.
-- Do not add a dependency before code consumes it; verify version + compatibility + security
-  first and record major choices in PLAN.md.
-- Never commit secrets; validate env with Zod; keep audit/gitleaks clean.
+## Hard Rules
 
-## Gates (never bypass)
+- Named/typed constants over magic values.
+- No dead code, unused exports/files/deps, silent fallbacks, fake implementations, placeholder code, or mock data outside tests.
+- No broad `any`, suppressed lint, or ignored type errors without inline justification tracked in PLAN.md.
+- Add dependencies only with a consuming implementation and documented purpose, compatibility, and security review.
+- Never commit secrets. Validate env with Zod. Keep audit and gitleaks clean.
 
-```
-npm run quality        # format:check + lint + typecheck + deadcode + test:unit + build
-npm run quality:ci     # + security:audit + test:e2e
+## Gates
+
+```bash
+npm run quality
+npm run quality:ci
 ```
 
-A milestone is done only when its PLAN.md certification checklist is fully green. Keep
-README / PLAN / CHANGELOG accurate and current; CHANGELOG records real changes only.
+`quality` runs format, lint, typecheck, deadcode, unit, integration, and build.
+`quality:ci` adds audit, Playwright e2e, and Lighthouse.
 
-## Layout
-
-`src/lib/config` (env+logger), `src/lib/pillars` (catalog), `src/app` (UI + API),
-`src/instrumentation.ts` (startup env validation), `tests/{unit,integration,e2e}`.
+Keep README, PLAN, and CHANGELOG current with the code.

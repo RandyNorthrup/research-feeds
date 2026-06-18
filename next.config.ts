@@ -3,9 +3,7 @@ import type { NextConfig } from 'next';
 /**
  * Security response headers applied to every route.
  *
- * A nonce-based Content-Security-Policy is intentionally deferred to Milestone 3
- * (when the authenticated, dynamic UI exists) rather than shipping a permissive
- * `unsafe-inline` policy now. See PLAN.md §9.
+ * A nonce-based Content-Security-Policy is generated per request in `src/proxy.ts`.
  *
  * `Strict-Transport-Security` is sent unconditionally; browsers ignore it over
  * plain HTTP, and the deployment model assumes TLS is terminated by a reverse

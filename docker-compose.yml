@@ -9,12 +9,20 @@ services:
       NODE_ENV: production
       PORT: '3000'
       LOG_LEVEL: info
+      DATABASE_PATH: ./data/in-the-know.db
+      BACKUP_DIR: ./backups
+      BACKUP_RETENTION_DAYS: '30'
+      INGEST_CRON: '0 * * * *'
+      RETENTION_DAYS: '30'
+      AI_CURATION_ENABLED: 'false'
+      AI_UI_ENABLED: 'false'
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     volumes:
-      # Persistent data location. Reserved here; the SQLite database lands on
-      # this volume in Milestone 2.
+      # Persistent local database and backup volumes.
       - in_the_know_data:/app/data
+      - in_the_know_backups:/app/backups
 
 volumes:
   in_the_know_data:
+  in_the_know_backups:

@@ -27,6 +27,8 @@ ENV PORT=3000
 # Bind to all interfaces inside the container (required for the standalone server).
 ENV HOSTNAME=0.0.0.0
 
+RUN mkdir -p /app/data /app/backups && chown -R node:node /app/data /app/backups
+
 # Run as the image's built-in unprivileged user (least privilege).
 USER node
 
@@ -34,6 +36,8 @@ USER node
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+COPY --from=builder --chown=node:node /app/node_modules/node-cron ./node_modules/node-cron
+COPY --from=builder --chown=node:node /app/docker ./docker
 
 EXPOSE 3000
 
@@ -41,4 +45,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-CMD ["node", "server.js"]
+CMD ["node", "docker/entrypoint.mjs"]

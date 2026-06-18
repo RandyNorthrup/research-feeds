@@ -16,8 +16,10 @@ tests
 .env.*
 !.env.example
 data
+backups
 *.sqlite
 *.sqlite-*
 Dockerfile
 .dockerignore
 docker-compose.yml
+temp

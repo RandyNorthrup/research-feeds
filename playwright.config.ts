@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import path from 'node:path';
 
 /** Default dashboard port; overridable via PORT to mirror the runtime. */
 const DEFAULT_PORT = 3000;
@@ -10,6 +11,13 @@ const CI_RETRIES = 2;
 const port = Number(process.env.PORT ?? String(DEFAULT_PORT));
 const baseURL = `http://127.0.0.1:${port}`;
 const isCI = process.env.CI === 'true' || process.env.CI === '1';
+const defaultDatabasePath = path.resolve('test-results/e2e-runtime/in-the-know.db');
+const defaultBackupDir = path.resolve('test-results/e2e-runtime/backups');
+const webServerEnv = {
+  ...process.env,
+  DATABASE_PATH: process.env.DATABASE_PATH ?? defaultDatabasePath,
+  BACKUP_DIR: process.env.BACKUP_DIR ?? defaultBackupDir,
+};
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -27,6 +35,7 @@ export default defineConfig({
     // (the `quality:ci` script enforces that order).
     command: 'npm run start',
     url: baseURL,
+    env: webServerEnv,
     timeout: WEB_SERVER_TIMEOUT_MS,
     reuseExistingServer: !isCI,
   },

@@ -2,10 +2,10 @@
   "name": "in-the-know",
   "version": "0.1.0",
   "private": true,
-  "description": "Self-hosted curation dashboard: scheduled jobs pull RSS articles and Bluesky posts for a catalog of topic pillars, filtered by favorites.",
+  "description": "Personal AI-assisted curation dashboard for public RSS/Atom feeds, filtered by topic pillars.",
   "type": "module",
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.19.0"
   },
   "scripts": {
     "dev": "next dev",
@@ -22,19 +22,30 @@
     "test:integration": "vitest run tests/integration --passWithNoTests",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:live": "playwright test tests/e2e/live-ai.spec.ts",
+    "quality:lighthouse": "node scripts/lighthouse-check.mjs",
+    "maintenance:restore": "node scripts/restore-backup.mjs",
     "security:audit": "npm audit --audit-level=high",
-    "quality": "npm run format:check && npm run lint && npm run typecheck && npm run deadcode && npm run test:unit && npm run build",
-    "quality:ci": "npm run quality && npm run security:audit && npm run test:e2e",
+    "quality": "npm run format:check && npm run lint && npm run typecheck && npm run deadcode && npm run test:unit && npm run test:integration && npm run build",
+    "quality:ci": "npm run quality && npm run security:audit && npm run test:e2e && npm run quality:lighthouse",
     "prepare": "husky"
   },
   "dependencies": {
+    "better-sqlite3": "12.11.1",
+    "cheerio": "1.2.0",
+    "drizzle-orm": "0.45.2",
+    "fast-xml-parser": "5.9.2",
     "next": "16.2.7",
+    "node-cron": "4.4.1",
+    "openai": "6.44.0",
     "react": "19.2.7",
     "react-dom": "19.2.7",
+    "rss-parser": "3.13.0",
     "zod": "4.4.3"
   },
   "devDependencies": {
     "@playwright/test": "1.60.0",
+    "@types/better-sqlite3": "7.6.13",
     "@types/node": "25.9.2",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
@@ -43,6 +54,7 @@
     "eslint-config-prettier": "10.1.8",
     "husky": "9.1.7",
     "knip": "6.16.1",
+    "lighthouse": "13.4.0",
     "lint-staged": "17.0.7",
     "prettier": "3.8.3",
     "typescript": "6.0.3",

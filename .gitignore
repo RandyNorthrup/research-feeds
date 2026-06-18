@@ -16,6 +16,7 @@ test-results/
 
 # Local data (SQLite volume — introduced in Milestone 2)
 data/
+backups/
 *.sqlite
 *.sqlite-journal
 *.sqlite-wal
@@ -36,3 +37,6 @@ Thumbs.db
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Local temp files and test artifacts
+temp/

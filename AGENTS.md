@@ -1,7 +1,7 @@
 # Agent & Contributor Guide — In The Know
 
 Rules for any human or AI agent working in this repo. These are **non-negotiable**.
-Detailed plan and milestone certification live in [PLAN.md](PLAN.md); history in
+Current product state and certification live in [PLAN.md](PLAN.md); applied changes live in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Communication style (status updates)
@@ -9,14 +9,14 @@ Detailed plan and milestone certification live in [PLAN.md](PLAN.md); history in
 Use a **caveman / terse** style for chat status updates: short, direct, no filler.
 Do **not** trade away technical accuracy, code comments, documentation quality, plans, or
 architectural rationale for brevity — terseness applies to status chatter, not to the work.
-When reporting progress, include: changed files, gates run, failures, fixes, remaining blockers.
+When reporting progress, include: changed files, gates run, failures, fixes, and blockers.
 
 ## Code standards
 
 - No unexplained magic numbers/strings/booleans/timeouts. Use named/typed constants, enums,
   literal unions, config objects, or schema-validated config. Idioms like `0`, `1`, `-1`,
   empty array/string, and boolean literals in direct conditions are fine.
-- No dead code, no commented-out legacy code, no unused files/exports/deps/config.
+- No dead code, no commented-out code, no unused files/exports/deps/config.
 - No silent fallbacks, no fake implementations, no placeholder production code.
 - No mock data outside test/dev/demo boundaries.
 - No broad `any`, unchecked casts, suppressed lint rules, or ignored type errors **unless**
@@ -32,12 +32,11 @@ When reporting progress, include: changed files, gates run, failures, fixes, rem
 Run from package scripts:
 
 ```
-npm run quality      # format:check + lint + typecheck + deadcode + test:unit + build
-npm run quality:ci   # quality + security:audit + test:e2e
+npm run quality      # format:check + lint + typecheck + deadcode + unit + integration + build
+npm run quality:ci   # quality + security:audit + test:e2e + quality:lighthouse
 ```
 
-A feature or milestone is **not complete** until all required gates pass and the milestone's
-certification checklist in PLAN.md is fully green. Do not weaken a gate (e.g. lower
+A feature is **not complete** until required gates pass. Do not weaken a gate (e.g. lower
 `--max-warnings`, add knip ignores, loosen tsconfig) to force a pass. If a gate must be
 relaxed, justify it inline and record it in PLAN.md.
 
@@ -46,7 +45,7 @@ relaxed, justify it inline and record it in PLAN.md.
 - Unit tests: `tests/unit/**/*.test.ts` (Vitest, node env).
 - Integration tests: `tests/integration/**/*.test.ts` (Vitest).
 - E2E: `tests/e2e/**/*.spec.ts` (Playwright; runs against the production build).
-- Every milestone defines required tests in PLAN.md; meet them before certifying.
+- Match test coverage to the risk and surface area of the change.
 
 ## Security rules
 
@@ -58,15 +57,13 @@ relaxed, justify it inline and record it in PLAN.md.
 ## Documentation discipline
 
 - Keep README/PLAN/CHANGELOG synchronized with the code. No false, unverified, or stale claims.
-- Update CHANGELOG after meaningful code/config/doc changes — real changes only, never list
-  planned work as done.
-- Update PLAN status (`DONE`/`IN PROGRESS`/`PLANNED`/`DEFERRED`) honestly. Mark deferred items
-  as deferred, never silently drop them.
+- Update CHANGELOG after meaningful code/config/doc changes — real changes only.
+- Keep PLAN current with the implemented product, quality gates, certification, and operational notes.
 - Verify README commands still work before marking a task complete.
 
 ## Workflow
 
-1. Work milestone by milestone (PLAN.md). Do not skip certification gates.
+1. Work from the current PLAN.md state. Do not skip certification gates.
 2. Ask clarifying questions when blocked by a product decision; otherwise make a reasonable,
    **documented** assumption (record it in PLAN.md) only when it carries no product risk.
 3. Verify dependency/version compatibility from official sources before installing.

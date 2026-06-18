@@ -8,14 +8,56 @@ describe('parseEnv', () => {
       NODE_ENV: 'development',
       PORT: 3000,
       LOG_LEVEL: 'info',
+      DATABASE_PATH: './data/in-the-know.db',
+      INGEST_CRON: '0 * * * *',
+      RETENTION_DAYS: 30,
+      BACKUP_DIR: './backups',
+      BACKUP_RETENTION_DAYS: 30,
+      OPENAI_API_KEY: undefined,
+      AI_CURATION_ENABLED: false,
+      AI_UI_ENABLED: false,
+      OPENAI_MODEL: 'gpt-5.4-mini',
+      AI_MAX_ITEMS_PER_RUN: 12,
+      AI_DAILY_ITEM_LIMIT: 100,
+      AI_REQUEST_TIMEOUT_MS: 30000,
     });
   });
 
   it('coerces and accepts valid overrides', () => {
-    expect(parseEnv({ NODE_ENV: 'production', PORT: '8080', LOG_LEVEL: 'debug' })).toEqual({
+    expect(
+      parseEnv({
+        NODE_ENV: 'production',
+        PORT: '8080',
+        LOG_LEVEL: 'debug',
+        DATABASE_PATH: './tmp.db',
+        INGEST_CRON: '*/15 * * * *',
+        RETENTION_DAYS: '14',
+        BACKUP_DIR: './safe-backups',
+        BACKUP_RETENTION_DAYS: '90',
+        OPENAI_API_KEY: 'sk-test',
+        AI_CURATION_ENABLED: 'true',
+        AI_UI_ENABLED: 'true',
+        OPENAI_MODEL: 'gpt-test',
+        AI_MAX_ITEMS_PER_RUN: '5',
+        AI_DAILY_ITEM_LIMIT: '25',
+        AI_REQUEST_TIMEOUT_MS: '5000',
+      }),
+    ).toEqual({
       NODE_ENV: 'production',
       PORT: 8080,
       LOG_LEVEL: 'debug',
+      DATABASE_PATH: './tmp.db',
+      INGEST_CRON: '*/15 * * * *',
+      RETENTION_DAYS: 14,
+      BACKUP_DIR: './safe-backups',
+      BACKUP_RETENTION_DAYS: 90,
+      OPENAI_API_KEY: 'sk-test',
+      AI_CURATION_ENABLED: true,
+      AI_UI_ENABLED: true,
+      OPENAI_MODEL: 'gpt-test',
+      AI_MAX_ITEMS_PER_RUN: 5,
+      AI_DAILY_ITEM_LIMIT: 25,
+      AI_REQUEST_TIMEOUT_MS: 5000,
     });
   });
 

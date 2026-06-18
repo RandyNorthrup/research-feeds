@@ -15,7 +15,7 @@ export const PILLAR_CATEGORIES = [
   'Lifestyle',
 ] as const;
 
-export type PillarCategory = (typeof PILLAR_CATEGORIES)[number];
+type PillarCategory = (typeof PILLAR_CATEGORIES)[number];
 
 /**
  * A topic "pillar" the curation engine can pull content for.
@@ -36,6 +36,9 @@ export interface Pillar {
   /** Lower-cased terms used for keyword-based tagging (non-empty). */
   readonly keywords: readonly string[];
 }
+
+/** Stable pillar identifier. */
+export type PillarSlug = Pillar['slug'];
 
 /** A category paired with its pillars, in canonical order. */
 export interface PillarGroup {

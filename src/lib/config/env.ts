@@ -8,6 +8,45 @@ const NODE_ENVS = ['development', 'test', 'production'] as const;
 const DEFAULT_PORT = 3000;
 const MIN_PORT = 1;
 const MAX_PORT = 65_535;
+const DEFAULT_DATABASE_PATH = './data/in-the-know.db';
+const DEFAULT_INGEST_CRON = '0 * * * *';
+const DEFAULT_RETENTION_DAYS = 30;
+const MIN_RETENTION_DAYS = 1;
+const MAX_RETENTION_DAYS = 365;
+const DEFAULT_BACKUP_DIR = './backups';
+const DEFAULT_BACKUP_RETENTION_DAYS = 30;
+const MIN_BACKUP_RETENTION_DAYS = 1;
+const MAX_BACKUP_RETENTION_DAYS = 3_650;
+const DEFAULT_AI_CURATION_ENABLED = false;
+const DEFAULT_AI_UI_ENABLED = false;
+const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
+const DEFAULT_AI_MAX_ITEMS_PER_RUN = 12;
+const DEFAULT_AI_DAILY_ITEM_LIMIT = 100;
+const DEFAULT_AI_REQUEST_TIMEOUT_MS = 30_000;
+const MIN_AI_ITEMS_PER_RUN = 1;
+const MAX_AI_ITEMS_PER_RUN = 50;
+const MIN_AI_DAILY_ITEM_LIMIT = 1;
+const MAX_AI_DAILY_ITEM_LIMIT = 1_000;
+const MIN_AI_REQUEST_TIMEOUT_MS = 1_000;
+const MAX_AI_REQUEST_TIMEOUT_MS = 120_000;
+
+const OPTIONAL_TEXT = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().trim().min(1).optional(),
+);
+
+function booleanFromEnv(defaultValue: boolean) {
+  return z
+    .enum(['true', 'false', '1', '0'])
+    .optional()
+    .transform((value) => {
+      if (value === undefined) {
+        return defaultValue;
+      }
+
+      return value === 'true' || value === '1';
+    });
+}
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
@@ -15,6 +54,43 @@ const envSchema = z.object({
   NODE_ENV: z.enum(NODE_ENVS).default('development'),
   PORT: z.coerce.number().int().min(MIN_PORT).max(MAX_PORT).default(DEFAULT_PORT),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  DATABASE_PATH: z.string().trim().min(1).default(DEFAULT_DATABASE_PATH),
+  INGEST_CRON: z.string().trim().min(1).default(DEFAULT_INGEST_CRON),
+  RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .min(MIN_RETENTION_DAYS)
+    .max(MAX_RETENTION_DAYS)
+    .default(DEFAULT_RETENTION_DAYS),
+  BACKUP_DIR: z.string().trim().min(1).default(DEFAULT_BACKUP_DIR),
+  BACKUP_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .min(MIN_BACKUP_RETENTION_DAYS)
+    .max(MAX_BACKUP_RETENTION_DAYS)
+    .default(DEFAULT_BACKUP_RETENTION_DAYS),
+  OPENAI_API_KEY: OPTIONAL_TEXT,
+  AI_CURATION_ENABLED: booleanFromEnv(DEFAULT_AI_CURATION_ENABLED),
+  AI_UI_ENABLED: booleanFromEnv(DEFAULT_AI_UI_ENABLED),
+  OPENAI_MODEL: z.string().trim().min(1).default(DEFAULT_OPENAI_MODEL),
+  AI_MAX_ITEMS_PER_RUN: z.coerce
+    .number()
+    .int()
+    .min(MIN_AI_ITEMS_PER_RUN)
+    .max(MAX_AI_ITEMS_PER_RUN)
+    .default(DEFAULT_AI_MAX_ITEMS_PER_RUN),
+  AI_DAILY_ITEM_LIMIT: z.coerce
+    .number()
+    .int()
+    .min(MIN_AI_DAILY_ITEM_LIMIT)
+    .max(MAX_AI_DAILY_ITEM_LIMIT)
+    .default(DEFAULT_AI_DAILY_ITEM_LIMIT),
+  AI_REQUEST_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(MIN_AI_REQUEST_TIMEOUT_MS)
+    .max(MAX_AI_REQUEST_TIMEOUT_MS)
+    .default(DEFAULT_AI_REQUEST_TIMEOUT_MS),
 });
 
 /** Validated, fully-resolved runtime configuration. */
@@ -54,4 +130,8 @@ let cached: Env | undefined;
 export function getEnv(): Env {
   cached ??= parseEnv();
   return cached;
+}
+
+export function resetEnvForTests(): void {
+  cached = undefined;
 }

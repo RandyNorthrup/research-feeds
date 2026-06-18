@@ -1,39 +1,48 @@
 ---
-description: In The Know — project standards, quality gates, and discipline (always on)
+description: In The Know project standards, quality gates, and discipline (always on)
 alwaysApply: true
 ---
 
-# In The Know — Cursor rules
+# In The Know — Cursor Rules
 
-Authoritative detail: `AGENTS.md`. Roadmap & milestone gates: `PLAN.md`. History: `CHANGELOG.md`.
+Authoritative detail: `AGENTS.md`. Current product state and certification: `PLAN.md`.
+Applied changes: `CHANGELOG.md`.
 
-Self-hosted curation dashboard. Next.js 16 / React 19 / TypeScript 6 (strict) / Node 24 /
-SQLite (from Milestone 2). Currently **Milestone 1 (foundation)** — no ingestion, dashboard,
-or auth yet. Never document or imply features that do not exist.
+In The Know is a personal home-desktop Docker curation dashboard. Stack: Next.js 16,
+React 19, TypeScript 6 strict mode, Node 24, SQLite, Docker, Vitest, Playwright, and
+Lighthouse.
+
+Current app capabilities include public-feed ingestion, dashboard, source health, source
+quality, feedback, favorites, mute rules, OPML import/export, feed discovery, source
+suggestions, Docker worker, optional OpenAI curation, AI evals, prompt tools, similarity,
+draft export, backup, restore verification, metrics, and nonce CSP.
 
 ## Communication
-Caveman/terse status updates (short, direct, no filler) — but never reduce code comments,
-docs, or architectural rationale for brevity. Report changed files, gates run, failures,
-fixes, blockers.
 
-## Code standards
-- Named/typed constants, enums, literal unions, or schema-validated config instead of magic
-  numbers/strings/booleans/timeouts (`0`/`1`/`-1`/empty/boolean-in-condition idioms are fine).
-- No dead code, commented-out legacy, unused files/exports/deps/config.
+Caveman/terse status updates: short, direct, no filler. Keep code comments, docs, tests,
+and architectural rationale precise. Report changed files, gates run, failures, fixes, and
+blockers.
+
+## Code Standards
+
+- Use named/typed constants, enums, literal unions, or schema-validated config instead of
+  unexplained magic values.
+- No dead code, commented-out code, unused files/exports/deps/config.
 - No silent fallbacks, fake implementations, placeholder production code, or non-test mock data.
 - No broad `any`, unchecked casts, or suppressed lint/type errors without inline justification
   tracked in `PLAN.md`.
-- Add a dependency only after a consumer exists; verify version + compatibility + security and
-  record major choices in `PLAN.md`. No undocumented global installs.
+- Add a dependency only after a consumer exists; verify version, compatibility, and security.
 
-## Quality gates (never bypass)
-`npm run quality` and `npm run quality:ci` must pass. A milestone is done only when its
-`PLAN.md` certification checklist is fully green. Do not weaken a gate to force a pass.
+## Quality Gates
+
+`npm run quality` and `npm run quality:ci` must pass. Do not weaken a gate to force a pass.
 
 ## Security
-No committed secrets; `.env` gitignored, `.env.example` documents names only. Validate env
-(Zod) and external input; least privilege; keep `npm audit` (high) + gitleaks clean.
+
+No committed secrets. `.env` is gitignored, `.env.example` documents names only. Validate env
+and external input. Keep `npm audit` at high severity and gitleaks clean.
 
 ## Documentation
-Keep README / PLAN / CHANGELOG synced and truthful. CHANGELOG = real changes only. Update
-PLAN status honestly; mark deferred items as deferred.
+
+Keep README, PLAN, and CHANGELOG synchronized with the code. CHANGELOG records applied
+changes only.
