@@ -30,6 +30,8 @@ All notable applied changes are documented here.
 - Pillar sidebar labels narrow the feed to one pillar, with separate add/remove controls for
   multi-pillar filtering.
 - AI dashboard controls and generated AI sections are hidden by default behind `AI_UI_ENABLED`.
+- Saved articles now move in place to a Saved For Later tab without feed navigation, stay out of
+  the curated feed, and can be unsaved or hidden from that tab.
 
 ### Verified
 

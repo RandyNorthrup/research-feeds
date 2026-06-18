@@ -4,8 +4,8 @@
   --color-border: #d9dee8;
   --color-text: #151923;
   --color-muted: #596171;
-  --color-accent: #0f766e;
-  --color-accent-strong: #115e59;
+  --color-accent: #0e72b5;
+  --color-accent-strong: #0b5f96;
   --color-soft: #edf7f5;
   --color-warning: #8a5a00;
   --radius: 8px;
@@ -170,6 +170,11 @@ textarea {
   color: var(--color-accent-strong);
 }
 
+.text-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
 .text-button--link {
   display: inline-flex;
   align-items: center;
@@ -327,6 +332,44 @@ textarea {
 
 .feed {
   min-width: 0;
+}
+
+.feed-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.feed-tab {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.feed-tab:hover,
+.feed-tab--active {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-accent-strong);
+}
+
+.feed-tab__count {
+  min-width: 1.35rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: var(--color-soft);
+  color: var(--color-accent-strong);
+  text-align: center;
+  font-size: 0.75rem;
 }
 
 .insight-panel,

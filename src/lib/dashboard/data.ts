@@ -64,6 +64,9 @@ type SavedDashboardItem = {
   title: string;
   url: string;
   sourceName: string;
+  excerpt: string;
+  publishedAt: string | null;
+  pillarSlugs: readonly string[];
   savedAt: string;
 };
 
@@ -225,22 +228,59 @@ function latestAiRun() {
   );
 }
 
-function savedItems(): readonly SavedDashboardItem[] {
-  return getDb()
+function savedItems(
+  feedbackByItem: ReadonlyMap<string, FeedbackSummary>,
+): readonly SavedDashboardItem[] {
+  const rows = getDb()
     .select({
       id: items.id,
       title: items.title,
       url: items.url,
       sourceName: sources.name,
+      excerpt: items.excerpt,
+      publishedAt: items.publishedAt,
+      pillarSlug: itemPillars.pillarSlug,
       savedAt: ownerFeedback.createdAt,
     })
     .from(ownerFeedback)
     .innerJoin(items, eq(ownerFeedback.itemId, items.id))
     .innerJoin(sources, eq(items.sourceId, sources.id))
+    .leftJoin(itemPillars, eq(items.id, itemPillars.itemId))
     .where(eq(ownerFeedback.action, SAVED_ACTION))
     .orderBy(desc(ownerFeedback.createdAt))
-    .limit(10)
     .all();
+  const byId = new Map<string, SavedDashboardItem>();
+
+  for (const row of rows) {
+    const feedback = feedbackByItem.get(row.id);
+    if (feedback?.isSaved !== true || feedback.isHidden) {
+      continue;
+    }
+
+    const existing = byId.get(row.id);
+    if (existing === undefined) {
+      byId.set(row.id, {
+        id: row.id,
+        title: row.title,
+        url: row.url,
+        sourceName: row.sourceName,
+        excerpt: row.excerpt,
+        publishedAt: row.publishedAt,
+        pillarSlugs: row.pillarSlug === null ? [] : [row.pillarSlug],
+        savedAt: row.savedAt,
+      });
+      continue;
+    }
+
+    if (row.pillarSlug !== null && !existing.pillarSlugs.includes(row.pillarSlug)) {
+      byId.set(row.id, {
+        ...existing,
+        pillarSlugs: [...existing.pillarSlugs, row.pillarSlug],
+      });
+    }
+  }
+
+  return Array.from(byId.values());
 }
 
 function latestSuccessfulAiRunId(): string | null {
@@ -362,7 +402,10 @@ export function getDashboardData(
     )
     .limit(DEFAULT_ITEM_LIMIT * QUERY_ROW_MULTIPLIER)
     .all()
-    .filter((row) => feedbackByItem.get(row.id)?.isHidden !== true)
+    .filter((row) => {
+      const feedback = feedbackByItem.get(row.id);
+      return feedback?.isHidden !== true && feedback?.isSaved !== true;
+    })
     .filter((row) => !mutedByTerms(row, muteTerms));
 
   const byId = new Map<string, DashboardItem>();
@@ -436,7 +479,7 @@ export function getDashboardData(
             estimatedCostMicroUsd: aiRun.estimatedCostMicroUsd,
             errorMessage: aiRun.errorMessage,
           },
-    savedItems: savedItems(),
+    savedItems: savedItems(feedbackByItem),
     sourceCount,
     healthySourceCount,
     latestRun: latestIngestionRun(),

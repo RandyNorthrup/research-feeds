@@ -12,6 +12,8 @@ import { APP_DESCRIPTION, APP_NAME, APP_VERSION } from '@/lib/constants';
 import { getEnv } from '@/lib/config/env';
 import { groupPillarsByCategory, PILLARS } from '@/lib/pillars/catalog';
 import Link from 'next/link';
+import { ContentViewTabs } from './content-view-tabs';
+import { FeedItemCard } from './feed-item-card';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +27,11 @@ const FEATURED_PILLARS = [
   'science-general',
   'personal-finance',
 ] as const;
+
+const FEED_VIEW = 'feed';
+const SAVED_VIEW = 'saved';
+
+type ContentView = typeof FEED_VIEW | typeof SAVED_VIEW;
 
 type HomePageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -62,6 +69,23 @@ function selectedPillarLabel(selectedPillars: readonly string[]): string {
   return selectedPillars.length === 1
     ? 'Showing 1 pillar'
     : `Showing ${selectedPillars.length} pillars`;
+}
+
+function selectedViewFrom(raw: string | string[] | undefined): ContentView {
+  return raw === SAVED_VIEW ? SAVED_VIEW : FEED_VIEW;
+}
+
+function contentViewHref(view: ContentView, selectedPillars: readonly string[]): string {
+  const params = new URLSearchParams();
+  if (selectedPillars.length > 0) {
+    params.set('pillars', selectedPillars.join(','));
+  }
+  if (view === SAVED_VIEW) {
+    params.set('view', SAVED_VIEW);
+  }
+
+  const query = params.toString();
+  return query.length === 0 ? '/' : `/?${query}`;
 }
 
 function statusMessage(
@@ -107,6 +131,15 @@ function selectedPillarInputs(selectedPillars: readonly string[]) {
   ));
 }
 
+function feedbackReturnInputs(selectedPillars: readonly string[], returnView: ContentView) {
+  return (
+    <>
+      <input type="hidden" name="returnPillars" value={selectedPillars.join(',')} />
+      <input type="hidden" name="returnView" value={returnView} />
+    </>
+  );
+}
+
 function formatMicroUsd(microUsd: number | null): string | null {
   if (microUsd === null || microUsd <= 0) {
     return null;
@@ -123,8 +156,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     favoriteLists.find((favorite) => favorite.isActive)?.pillarSlugs ?? FEATURED_PILLARS;
   const selectedPillars = selectedPillarsFrom(params.pillars, activeFavoritePillars);
   const selectedPillarParam = selectedPillars.join(',');
+  const selectedView = selectedViewFrom(params.view);
   const groups = groupPillarsByCategory();
   const dashboard = getDashboardData(selectedPillars, { includeAiFeatures: showAiFeatures });
+  const visibleItemCount =
+    selectedView === SAVED_VIEW ? dashboard.savedItems.length : dashboard.items.length;
   const sourceRows = getSourceCatalog();
   const muteRules = listMuteRules();
   const backupRuns = latestBackupRuns();
@@ -200,7 +236,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           <span className="badge">v{APP_VERSION}</span>
           <span className="badge">{dashboard.sourceCount} sources</span>
           <span className="badge">{dashboard.healthySourceCount} healthy</span>
-          <span className="badge">{dashboard.items.length} shown</span>
+          <span className="badge">{visibleItemCount} shown</span>
           <a className="badge badge--link" href="/api/health">
             health
           </a>
@@ -332,188 +368,159 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           )}
         </aside>
 
-        <section className="feed" aria-label="Curated items">
-          <h2>Curated Feed</h2>
-          {dashboard.latestRun === null ? (
-            <p className="empty">
-              No ingestion run yet. Refresh feeds to pull real public results.
-            </p>
-          ) : (
-            <p className="muted">
-              Latest run: {dashboard.latestRun.status}, {dashboard.latestRun.itemsFound} found,{' '}
-              {dashboard.latestRun.itemsInserted} new.
-            </p>
-          )}
-          {dashboard.latestAiRun === null ? null : (
-            <p className="muted">
-              Latest AI: {dashboard.latestAiRun.status}, {dashboard.latestAiRun.itemsScored} scored
-              on {dashboard.latestAiRun.model}
-              {dashboard.latestAiRun.totalTokens === null
-                ? ''
-                : `, ${dashboard.latestAiRun.totalTokens} tokens`}
-              {formatMicroUsd(dashboard.latestAiRun.estimatedCostMicroUsd) === null
-                ? ''
-                : `, about ${formatMicroUsd(dashboard.latestAiRun.estimatedCostMicroUsd)}`}
-              {dashboard.latestAiRun.errorMessage === null
-                ? '.'
-                : `. ${dashboard.latestAiRun.errorMessage}`}
-            </p>
-          )}
+        <section
+          className="feed"
+          aria-label={selectedView === SAVED_VIEW ? 'Saved for later' : 'Curated items'}
+        >
+          <ContentViewTabs
+            activeView={selectedView}
+            feedHref={contentViewHref(FEED_VIEW, selectedPillars)}
+            savedCount={dashboard.savedItems.length}
+            savedHref={contentViewHref(SAVED_VIEW, selectedPillars)}
+          />
+          <h2>{selectedView === SAVED_VIEW ? 'Saved For Later' : 'Curated Feed'}</h2>
+          {selectedView === FEED_VIEW ? (
+            <>
+              {dashboard.latestRun === null ? (
+                <p className="empty">
+                  No ingestion run yet. Refresh feeds to pull real public results.
+                </p>
+              ) : (
+                <p className="muted">
+                  Latest run: {dashboard.latestRun.status}, {dashboard.latestRun.itemsFound} found,{' '}
+                  {dashboard.latestRun.itemsInserted} new.
+                </p>
+              )}
+              {dashboard.latestAiRun === null ? null : (
+                <p className="muted">
+                  Latest AI: {dashboard.latestAiRun.status}, {dashboard.latestAiRun.itemsScored}{' '}
+                  scored on {dashboard.latestAiRun.model}
+                  {dashboard.latestAiRun.totalTokens === null
+                    ? ''
+                    : `, ${dashboard.latestAiRun.totalTokens} tokens`}
+                  {formatMicroUsd(dashboard.latestAiRun.estimatedCostMicroUsd) === null
+                    ? ''
+                    : `, about ${formatMicroUsd(dashboard.latestAiRun.estimatedCostMicroUsd)}`}
+                  {dashboard.latestAiRun.errorMessage === null
+                    ? '.'
+                    : `. ${dashboard.latestAiRun.errorMessage}`}
+                </p>
+              )}
 
-          {dashboard.savedItems.length === 0 ? null : (
-            <section className="insight-panel" aria-label="Saved reading queue">
-              <h3>Saved Reading Queue</h3>
-              <ul className="compact-list">
-                {dashboard.savedItems.map((item) => (
-                  <li key={`${item.id}-${item.savedAt}`}>
-                    <a href={item.url} rel="noreferrer" target="_blank">
-                      {item.title}
-                    </a>{' '}
-                    <span className="muted">from {item.sourceName}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {dashboard.dailyBrief === null ? null : (
-            <section className="insight-panel" aria-label="Daily brief">
-              <div className="insight-panel__header">
-                <p className="eyebrow">{dashboard.dailyBrief.generatedForDate}</p>
-                <h3>{dashboard.dailyBrief.title}</h3>
-              </div>
-              <p>{dashboard.dailyBrief.summary}</p>
-              <ul className="compact-list">
-                {dashboard.dailyBrief.highlights.map((highlight) => (
-                  <li key={highlight}>{highlight}</li>
-                ))}
-              </ul>
-              {dashboard.dailyBrief.nextActions.length === 0 ? null : (
-                <div className="idea-box">
-                  <strong>Next actions</strong>
+              {dashboard.dailyBrief === null ? null : (
+                <section className="insight-panel" aria-label="Daily brief">
+                  <div className="insight-panel__header">
+                    <p className="eyebrow">{dashboard.dailyBrief.generatedForDate}</p>
+                    <h3>{dashboard.dailyBrief.title}</h3>
+                  </div>
+                  <p>{dashboard.dailyBrief.summary}</p>
                   <ul className="compact-list">
-                    {dashboard.dailyBrief.nextActions.map((action) => (
-                      <li key={action}>{action}</li>
+                    {dashboard.dailyBrief.highlights.map((highlight) => (
+                      <li key={highlight}>{highlight}</li>
                     ))}
                   </ul>
-                </div>
+                  {dashboard.dailyBrief.nextActions.length === 0 ? null : (
+                    <div className="idea-box">
+                      <strong>Next actions</strong>
+                      <ul className="compact-list">
+                        {dashboard.dailyBrief.nextActions.map((action) => (
+                          <li key={action}>{action}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </section>
               )}
-            </section>
-          )}
 
-          {dashboard.clusters.length === 0 ? null : (
-            <section className="cluster-section" aria-label="AI story clusters">
-              <h3>Story Clusters</h3>
-              <div className="cluster-grid">
-                {dashboard.clusters.map((cluster) => (
-                  <article key={cluster.title} className="cluster-card">
-                    <h4>{cluster.title}</h4>
-                    <p>{cluster.summary}</p>
-                    <p className="why">Why it matters: {cluster.whyMatters}</p>
+              {dashboard.clusters.length === 0 ? null : (
+                <section className="cluster-section" aria-label="AI story clusters">
+                  <h3>Story Clusters</h3>
+                  <div className="cluster-grid">
+                    {dashboard.clusters.map((cluster) => (
+                      <article key={cluster.title} className="cluster-card">
+                        <h4>{cluster.title}</h4>
+                        <p>{cluster.summary}</p>
+                        <p className="why">Why it matters: {cluster.whyMatters}</p>
+                        <p className="item-card__tags">
+                          {cluster.pillarSlugs.slice(0, 4).map((slug) => (
+                            <span key={slug} className="keyword">
+                              {slug}
+                            </span>
+                          ))}
+                          <span className="keyword">{cluster.itemIds.length} items</span>
+                        </p>
+                        {cluster.contentIdeas.length === 0 ? null : (
+                          <ul className="compact-list">
+                            {cluster.contentIdeas.map((idea) => (
+                              <li key={idea}>{idea}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <div className="item-list">
+                {dashboard.items.map((item) => (
+                  <FeedItemCard
+                    key={item.id}
+                    item={item}
+                    selectedPillarParam={selectedPillarParam}
+                  />
+                ))}
+              </div>
+            </>
+          ) : dashboard.savedItems.length === 0 ? (
+            <p className="empty">
+              No saved articles yet. Save from the curated feed to read later.
+            </p>
+          ) : (
+            <div className="item-list">
+              {dashboard.savedItems.map((item) => (
+                <article key={`${item.id}-${item.savedAt}`} className="item-card">
+                  <div className="item-card__header">
+                    <p className="item-card__source">{item.sourceName}</p>
+                    <p className="item-card__score">saved {item.savedAt}</p>
+                  </div>
+                  <h3>
+                    <a href={item.url} rel="noreferrer" target="_blank">
+                      {item.title}
+                    </a>
+                  </h3>
+                  <p>{item.excerpt}</p>
+                  {item.pillarSlugs.length === 0 ? null : (
                     <p className="item-card__tags">
-                      {cluster.pillarSlugs.slice(0, 4).map((slug) => (
+                      {item.pillarSlugs.slice(0, 4).map((slug) => (
                         <span key={slug} className="keyword">
                           {slug}
                         </span>
                       ))}
-                      <span className="keyword">{cluster.itemIds.length} items</span>
                     </p>
-                    {cluster.contentIdeas.length === 0 ? null : (
-                      <ul className="compact-list">
-                        {cluster.contentIdeas.map((idea) => (
-                          <li key={idea}>{idea}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <div className="item-list">
-            {dashboard.items.map((item) => (
-              <article key={item.id} className="item-card">
-                <div className="item-card__header">
-                  <p className="item-card__source">{item.sourceName}</p>
-                  <p className="item-card__score">
-                    {item.aiScore === null
-                      ? `score ${item.deterministicScore}`
-                      : `AI ${item.aiScore}`}
-                  </p>
-                </div>
-                <h3>
-                  <a href={item.url} rel="noreferrer" target="_blank">
-                    {item.title}
-                  </a>
-                </h3>
-                <p>{item.aiSummary ?? item.excerpt}</p>
-                {item.whyShown === null ? null : <p className="why">Why shown: {item.whyShown}</p>}
-                {item.keyPoints.length === 0 ? null : (
-                  <ul className="compact-list" aria-label="AI key points">
-                    {item.keyPoints.map((point) => (
-                      <li key={point}>{point}</li>
-                    ))}
-                  </ul>
-                )}
-                {item.contentIdeas.length === 0 ? null : (
-                  <div className="idea-box">
-                    <strong>Content ideas</strong>
-                    <ul className="compact-list">
-                      {item.contentIdeas.map((idea) => (
-                        <li key={idea}>{idea}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                <p className="item-card__tags">
-                  {item.pillarSlugs.slice(0, 4).map((slug) => (
-                    <span key={slug} className="keyword">
-                      {slug}
-                    </span>
-                  ))}
-                  {item.confidence === null ? null : (
-                    <span className="keyword">confidence {item.confidence}</span>
                   )}
-                  {item.riskFlags.slice(0, 2).map((flag) => (
-                    <span key={`risk-${flag}`} className="keyword keyword--warning">
-                      risk: {flag}
-                    </span>
-                  ))}
-                </p>
-                <div className="feedback-row">
-                  <form action="/api/feedback" method="post">
-                    <input type="hidden" name="itemId" value={item.id} />
-                    <input type="hidden" name="action" value="save" />
-                    <button className="text-button" type="submit">
-                      {item.isSaved ? 'Saved' : 'Save'}
-                    </button>
-                  </form>
-                  <form action="/api/feedback" method="post">
-                    <input type="hidden" name="itemId" value={item.id} />
-                    <input type="hidden" name="action" value="hide" />
-                    <button className="text-button" type="submit">
-                      Hide
-                    </button>
-                  </form>
-                  <form action="/api/feedback" method="post">
-                    <input type="hidden" name="itemId" value={item.id} />
-                    <input type="hidden" name="action" value="more_like_this" />
-                    <button className="text-button" type="submit">
-                      More like this
-                    </button>
-                  </form>
-                  <form action="/api/feedback" method="post">
-                    <input type="hidden" name="itemId" value={item.id} />
-                    <input type="hidden" name="action" value="less_like_this" />
-                    <button className="text-button" type="submit">
-                      Less like this
-                    </button>
-                  </form>
-                </div>
-              </article>
-            ))}
-          </div>
+                  <div className="feedback-row">
+                    <form action="/api/feedback" method="post">
+                      <input type="hidden" name="itemId" value={item.id} />
+                      <input type="hidden" name="action" value="unsave" />
+                      {feedbackReturnInputs(selectedPillars, SAVED_VIEW)}
+                      <button className="text-button" type="submit">
+                        Unsave
+                      </button>
+                    </form>
+                    <form action="/api/feedback" method="post">
+                      <input type="hidden" name="itemId" value={item.id} />
+                      <input type="hidden" name="action" value="hide" />
+                      {feedbackReturnInputs(selectedPillars, SAVED_VIEW)}
+                      <button className="text-button" type="submit">
+                        Hide
+                      </button>
+                    </form>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       </section>
 

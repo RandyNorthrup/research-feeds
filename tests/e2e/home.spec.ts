@@ -61,6 +61,7 @@ test('home page renders the dashboard shell', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'In The Know' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Pillars' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Curated Feed' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Saved For Later/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Refresh feeds' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Add Source' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Mute Rules' })).toBeVisible();
@@ -116,16 +117,36 @@ test('pillar controls update the selected feed scope', async ({ page }) => {
   await expect(page.getByText('Showing 2 pillars')).toBeVisible();
 });
 
-test('owner feedback controls save, tune, and hide fixture items', async ({ page }) => {
+test('save moves fixture items without leaving the feed', async ({ page }) => {
+  const fixture = seedFeedbackFixture();
+  await page.goto(`/?pillars=${FIXTURE_PILLAR}`);
+  const feedUrl = page.url();
+
+  let card = page.locator('article').filter({ hasText: fixture.title }).first();
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(feedUrl);
+  await expect(page.locator('article').filter({ hasText: fixture.title })).toHaveCount(0);
+
+  await page.getByRole('link', { name: /Saved For Later/ }).click();
+  await expect(page).toHaveURL(/view=saved/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Saved For Later' })).toBeVisible();
+  card = page.locator('article').filter({ hasText: fixture.title }).first();
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Unsave' }).click();
+  await expect(page).toHaveURL(/feedback=unsave/);
+  await expect(page.locator('article').filter({ hasText: fixture.title })).toHaveCount(0);
+
+  await page.getByRole('link', { name: /Curated Feed/ }).click();
+  await expect(page.locator('article').filter({ hasText: fixture.title }).first()).toBeVisible();
+});
+
+test('owner feedback controls tune and hide fixture items', async ({ page }) => {
   const fixture = seedFeedbackFixture();
   await page.goto(`/?pillars=${FIXTURE_PILLAR}`);
 
   let card = page.locator('article').filter({ hasText: fixture.title }).first();
   await expect(card).toBeVisible();
-  await card.getByRole('button', { name: 'Save' }).click();
-  await expect(page).toHaveURL(/feedback=save/);
-  card = page.locator('article').filter({ hasText: fixture.title }).first();
-  await expect(card.getByRole('button', { name: 'Saved' })).toBeVisible();
 
   await card.getByRole('button', { name: 'More like this' }).click();
   await expect(page).toHaveURL(/feedback=more_like_this/);

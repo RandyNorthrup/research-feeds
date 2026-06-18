@@ -60,7 +60,7 @@ tests                    unit, integration, e2e, live e2e
 - Public feed ingestion with source seeding, owner-managed source CRUD, source test fetches, OPML import/export, website feed discovery, and scored source suggestions.
 - Per-source health tracking, rate-limit/error visibility, failure cooldown, stale-source scoring, source-quality scoring, and bulk pause for low-quality sources.
 - Item dedupe by canonical URL, excerpt cleanup, keyword pillar scoring, item retention pruning, and deterministic ranking.
-- Dashboard pillar filters, manual refresh, source health, save/hide/more/less feedback, named favorite pillar lists, mute rules, saved reading queue, and deterministic ranking by default.
+- Dashboard pillar filters, manual refresh, source health, save/hide/more/less feedback, named favorite pillar lists, mute rules, Saved For Later tab, save-in-place without feed navigation, saved-item feed exclusion, and deterministic ranking by default.
 - Optional OpenAI curation with schema-constrained JSON, Zod validation, AI scores, summaries, key points, confidence, risk flags, "why shown", story clusters, daily briefs, and private content ideas.
 - AI dashboard controls, generated summaries, story clusters, daily briefs, review tools, similarity panels, eval panels, and content exports are visible only when `AI_UI_ENABLED=true`.
 - AI audit records for runs, prompt versions, token usage, estimated cost, eval cases, eval runs, prompt comparisons, and content exports.
@@ -131,10 +131,10 @@ Result:
 
 - Unit tests: 24/24 passed.
 - Integration tests: 7/7 passed.
-- E2E tests: 8 passed; live OpenAI/feed smoke is skipped by default.
+- E2E tests: 9 passed; live OpenAI/feed smoke is skipped by default.
 - Build: passed with no warnings.
 - Audit: passed at high severity.
-- Lighthouse: Performance 99, Accessibility 100, Best-Practices 100.
+- Lighthouse: Performance 100, Accessibility 100, Best-Practices 100.
 
 Live smoke also passed on 2026-06-18:
 
@@ -191,7 +191,7 @@ Completed implementation:
 
 - Dashboard shell with pillar filters, manual refresh, source health, deterministic ranking, and source drilldown.
 - Save, hide, more-like-this, and less-like-this feedback with local preference weighting.
-- Favorite pillar lists, active favorite selection, saved reading queue, and mute rules.
+- Favorite pillar lists, active favorite selection, Saved For Later tab, save-in-place without feed navigation, saved-item feed exclusion, and mute rules.
 - Owner-managed source CRUD, source test fetches, enable/disable/remove controls, OPML import/export, and website feed discovery.
 - Source suggestions, source-quality scoring, stale-feed recommendations, and bulk pause for low-quality sources.
 - Dashboard/API routes for sources, feedback, favorites, mutes, maintenance, metrics, evals, and AI tools.

@@ -40,7 +40,8 @@ The dashboard is localhost-only and has no login screen or account system.
   source suggestions for owner approval.
 - Dashboard with pillar filters, manual refresh, source health, save/hide
   feedback, more/less feedback, named favorite pillar lists, mute rules, saved
-  reading queue, and deterministic ranking by default.
+  for later tab, save-in-place without feed navigation, saved-item feed
+  exclusion, and deterministic ranking by default.
 - Optional OpenAI curation with schema-validated ranking, summaries, key points,
   "why shown", confidence, risk flags, story clusters, daily briefs, private
   content ideas, owner feedback weighting, prompt-version records,
