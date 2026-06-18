@@ -4,7 +4,8 @@ import { desc, eq } from 'drizzle-orm';
 
 import { getDb, getSqlite } from '@/lib/db/client';
 import { runMigrations } from '@/lib/db/migrations';
-import { favoriteListPillars, favoriteLists, muteRules } from '@/lib/db/schema';
+import { appSettings, favoriteListPillars, favoriteLists, muteRules } from '@/lib/db/schema';
+import { getEnv } from '@/lib/config/env';
 import { PILLARS } from '@/lib/pillars/catalog';
 import type { PillarSlug } from '@/lib/pillars/types';
 
@@ -13,6 +14,21 @@ const MAX_FAVORITE_NAME_LENGTH = 80;
 const MAX_FAVORITE_DESCRIPTION_LENGTH = 240;
 const MAX_MUTE_TERM_LENGTH = 80;
 const EMPTY_COUNT = 0;
+const KEYWORD_FALLBACK_SETTING_KEY = 'keyword_pillar_fallback_enabled';
+const OPENAI_API_KEY_SETTING_KEY = 'openai_api_key';
+const OPENAI_API_KEY_TEST_STATUS_SETTING_KEY = 'openai_api_key_test_status';
+const OPENAI_API_KEY_TESTED_AT_SETTING_KEY = 'openai_api_key_tested_at';
+const OPENAI_API_KEY_TEST_ERROR_SETTING_KEY = 'openai_api_key_test_error';
+const TRUE_SETTING_VALUE = 'true';
+const FALSE_SETTING_VALUE = 'false';
+const OPENAI_API_KEY_PREFIX = 'sk-';
+const MIN_OPENAI_API_KEY_LENGTH = 20;
+const MAX_OPENAI_API_KEY_LENGTH = 512;
+const MAX_OPENAI_TEST_ERROR_LENGTH = 180;
+
+const OPENAI_API_KEY_TEST_STATUSES = ['never', 'success', 'failed'] as const;
+
+export type OpenAiApiKeyTestStatus = (typeof OPENAI_API_KEY_TEST_STATUSES)[number];
 
 export type PreferenceMutationSummary = {
   status: 'success' | 'failed';
@@ -33,6 +49,16 @@ export type MuteRuleSummary = {
   isEnabled: boolean;
 };
 
+export type AppSettingsSummary = {
+  keywordPillarFallbackEnabled: boolean;
+  openAiApiKeyConfigured: boolean;
+  openAiApiKeyStored: boolean;
+  openAiApiKeyReady: boolean;
+  openAiApiKeyTestStatus: OpenAiApiKeyTestStatus;
+  openAiApiKeyTestedAt: string | null;
+  openAiApiKeyTestError: string | null;
+};
+
 function normalizeText(value: string, fallback: string, maxLength: number): string {
   const normalized = value.trim().replace(/\s+/g, ' ');
   return (normalized.length === 0 ? fallback : normalized).slice(0, maxLength);
@@ -40,6 +66,64 @@ function normalizeText(value: string, fallback: string, maxLength: number): stri
 
 function ensurePreferenceSchema(): void {
   runMigrations();
+}
+
+function booleanSettingValue(isEnabled: boolean): string {
+  return isEnabled ? TRUE_SETTING_VALUE : FALSE_SETTING_VALUE;
+}
+
+function normalizeOpenAiApiKey(value: string): string {
+  return value.trim();
+}
+
+function appSettingValue(key: string): string | null {
+  return (
+    getDb()
+      .select({ value: appSettings.value })
+      .from(appSettings)
+      .where(eq(appSettings.key, key))
+      .get()?.value ?? null
+  );
+}
+
+function upsertAppSetting(key: string, value: string, now = new Date().toISOString()): void {
+  getDb()
+    .insert(appSettings)
+    .values({
+      key,
+      value,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: appSettings.key,
+      set: {
+        value,
+        updatedAt: now,
+      },
+    })
+    .run();
+}
+
+function deleteAppSettings(keys: readonly string[]): void {
+  for (const key of keys) {
+    getDb().delete(appSettings).where(eq(appSettings.key, key)).run();
+  }
+}
+
+function currentOpenAiApiKeyTestStatus(): OpenAiApiKeyTestStatus {
+  const value = appSettingValue(OPENAI_API_KEY_TEST_STATUS_SETTING_KEY);
+  return OPENAI_API_KEY_TEST_STATUSES.includes(value as OpenAiApiKeyTestStatus)
+    ? (value as OpenAiApiKeyTestStatus)
+    : 'never';
+}
+
+function isValidOpenAiApiKey(value: string): boolean {
+  return (
+    value.startsWith(OPENAI_API_KEY_PREFIX) &&
+    value.length >= MIN_OPENAI_API_KEY_LENGTH &&
+    value.length <= MAX_OPENAI_API_KEY_LENGTH &&
+    !/\s/.test(value)
+  );
 }
 
 function normalizeDescription(value: string | null): string | null {
@@ -282,4 +366,108 @@ export function enabledMuteTerms(): readonly string[] {
     .where(eq(muteRules.isEnabled, true))
     .all()
     .map((row) => row.term.toLowerCase());
+}
+
+export function getAppSettings(): AppSettingsSummary {
+  ensurePreferenceSchema();
+  const openAiApiKeyStored = appSettingValue(OPENAI_API_KEY_SETTING_KEY) !== null;
+  const openAiApiKeyConfigured = openAiApiKeyStored || getEnv().OPENAI_API_KEY !== undefined;
+  const openAiApiKeyTestStatus = currentOpenAiApiKeyTestStatus();
+
+  return {
+    keywordPillarFallbackEnabled:
+      appSettingValue(KEYWORD_FALLBACK_SETTING_KEY) === TRUE_SETTING_VALUE,
+    openAiApiKeyConfigured,
+    openAiApiKeyStored,
+    openAiApiKeyReady: openAiApiKeyConfigured && openAiApiKeyTestStatus === 'success',
+    openAiApiKeyTestStatus,
+    openAiApiKeyTestedAt: appSettingValue(OPENAI_API_KEY_TESTED_AT_SETTING_KEY),
+    openAiApiKeyTestError: appSettingValue(OPENAI_API_KEY_TEST_ERROR_SETTING_KEY),
+  };
+}
+
+export function setKeywordPillarFallbackEnabled(isEnabled: boolean): PreferenceMutationSummary {
+  ensurePreferenceSchema();
+  upsertAppSetting(KEYWORD_FALLBACK_SETTING_KEY, booleanSettingValue(isEnabled));
+
+  return {
+    status: 'success',
+    message: isEnabled ? 'Keyword fallback enabled.' : 'Keyword fallback disabled.',
+  };
+}
+
+export function getOpenAiApiKey(): string | null {
+  ensurePreferenceSchema();
+  return appSettingValue(OPENAI_API_KEY_SETTING_KEY) ?? getEnv().OPENAI_API_KEY ?? null;
+}
+
+export function saveOpenAiApiKey(rawValue: string): PreferenceMutationSummary {
+  ensurePreferenceSchema();
+  const apiKey = normalizeOpenAiApiKey(rawValue);
+  if (!isValidOpenAiApiKey(apiKey)) {
+    return { status: 'failed', message: 'OpenAI API key is invalid.' };
+  }
+
+  getDb()
+    .insert(appSettings)
+    .values({
+      key: OPENAI_API_KEY_SETTING_KEY,
+      value: apiKey,
+      updatedAt: new Date().toISOString(),
+    })
+    .onConflictDoUpdate({
+      target: appSettings.key,
+      set: {
+        value: apiKey,
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    .run();
+
+  recordOpenAiApiKeyTestResult('never', null);
+  return { status: 'success', message: 'OpenAI API key saved.' };
+}
+
+export function clearStoredOpenAiApiKey(): PreferenceMutationSummary {
+  ensurePreferenceSchema();
+  deleteAppSettings([
+    OPENAI_API_KEY_SETTING_KEY,
+    OPENAI_API_KEY_TEST_STATUS_SETTING_KEY,
+    OPENAI_API_KEY_TESTED_AT_SETTING_KEY,
+    OPENAI_API_KEY_TEST_ERROR_SETTING_KEY,
+  ]);
+  return { status: 'success', message: 'Stored OpenAI API key cleared.' };
+}
+
+export function recordOpenAiApiKeyTestResult(
+  status: Exclude<OpenAiApiKeyTestStatus, 'never'> | 'never',
+  errorMessage: string | null,
+): PreferenceMutationSummary {
+  ensurePreferenceSchema();
+  const now = new Date().toISOString();
+  upsertAppSetting(OPENAI_API_KEY_TEST_STATUS_SETTING_KEY, status, now);
+  if (status === 'never') {
+    deleteAppSettings([
+      OPENAI_API_KEY_TESTED_AT_SETTING_KEY,
+      OPENAI_API_KEY_TEST_ERROR_SETTING_KEY,
+    ]);
+    return { status: 'success', message: 'OpenAI API key test status reset.' };
+  }
+
+  upsertAppSetting(OPENAI_API_KEY_TESTED_AT_SETTING_KEY, now, now);
+  if (errorMessage === null) {
+    deleteAppSettings([OPENAI_API_KEY_TEST_ERROR_SETTING_KEY]);
+  } else {
+    upsertAppSetting(
+      OPENAI_API_KEY_TEST_ERROR_SETTING_KEY,
+      normalizeText(errorMessage, 'OpenAI API key test failed.', MAX_OPENAI_TEST_ERROR_LENGTH),
+      now,
+    );
+  }
+
+  return {
+    status: status === 'success' ? 'success' : 'failed',
+    message:
+      status === 'success' ? 'OpenAI API key tested successfully.' : 'OpenAI API key test failed.',
+  };
 }

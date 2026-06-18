@@ -6,6 +6,11 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '@/lib/db/client';
 import { runMigrations } from '@/lib/db/migrations';
 import { itemPillars, items, sources } from '@/lib/db/schema';
+import {
+  clearStoredOpenAiApiKey,
+  recordOpenAiApiKeyTestResult,
+  saveOpenAiApiKey,
+} from '@/lib/dashboard/preferences';
 import { upsertOwnerSource } from '@/lib/sources/manage';
 
 const E2E_DATABASE_PATH = path.resolve('test-results/e2e-runtime/in-the-know.db');
@@ -62,17 +67,41 @@ test('home page renders the dashboard shell', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'Pillars' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Curated Feed' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Saved For Later/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Status' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Refresh feeds' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Add Source' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Mute Rules' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Maintenance' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add Source' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Mute Rules' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Maintenance' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Score sources' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Verify restore' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Backup now' })).toHaveCount(0);
+  const statusBar = page.locator('footer[aria-label="Status bar"]');
+  await expect(statusBar).toBeVisible();
+  await expect(statusBar.getByText(/sources/)).toBeVisible();
+  await expect(statusBar.getByText(/shown/)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/view=settings/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Add Source' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Mute Rules' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'OpenAI' })).toBeVisible();
+  await expect(page.getByLabel('API key')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save and test API key' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Classification' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Keyword fallback' })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Refresh feeds' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Status' }).click();
+  await expect(page).toHaveURL(/view=status/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Status' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Maintenance' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Metrics' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Source Health' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Score sources' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Verify restore' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Curate with AI' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Run AI evals' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 2, name: 'AI Review Tools' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 2, name: 'Similar Items' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 2, name: 'Content Exports' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Backup now' })).toHaveCount(0);
 });
 
 test('health endpoint returns ok with a version', async ({ request }) => {
@@ -87,7 +116,7 @@ test('health endpoint returns ok with a version', async ({ request }) => {
 
 test('owner can add a local source record without source credentials', async ({ page }) => {
   const sourceName = `E2E Source ${Date.now()}`;
-  await page.goto('/');
+  await page.goto('/?view=settings');
 
   await page.getByPlaceholder('Source name').fill(sourceName);
   await page
@@ -96,25 +125,37 @@ test('owner can add a local source record without source credentials', async ({ 
   await page.getByRole('button', { name: 'Save source' }).click();
 
   await expect(page).toHaveURL(/source=success/);
-  await expect(page.getByText(sourceName).first()).toBeVisible();
+  await expect(page).toHaveURL(/view=settings/);
+  const response = await page.request.get('/api/sources');
+  const body = (await response.json()) as { sources: readonly { name: string }[] };
+  expect(body.sources.map((source) => source.name)).toContain(sourceName);
 });
 
-test('pillar controls update the selected feed scope', async ({ page }) => {
+test('pillar checkboxes update the selected feed scope', async ({ page }) => {
   await page.goto('/');
 
-  await page.getByRole('link', { name: 'Cybersecurity', exact: true }).click();
-  await expect(page).toHaveURL(/pillars=cybersecurity/);
-  await expect(page.getByText('Showing 1 pillar')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Cybersecurity', exact: true })).toHaveClass(
-    /pill-link--selected/,
-  );
-  await expect(
-    page.getByRole('link', { name: 'Artificial Intelligence', exact: true }),
-  ).not.toHaveClass(/pill-link--selected/);
+  const technologySummary = page.getByText('Technology');
+  const artificialIntelligence = page.getByRole('checkbox', {
+    name: 'Artificial Intelligence',
+  });
+  const cloudComputing = page.getByRole('checkbox', { name: 'Cloud Computing' });
 
-  await page.getByRole('link', { name: 'Add Machine Learning', exact: true }).click();
-  await expect(page).toHaveURL(/pillars=cybersecurity,machine-learning/);
-  await expect(page.getByText('Showing 2 pillars')).toBeVisible();
+  await expect(artificialIntelligence).toBeChecked();
+  await expect(cloudComputing).not.toBeChecked();
+
+  await cloudComputing.check();
+  await expect(page).toHaveURL(/pillars=.*cloud-computing/);
+  await expect(page.getByText('Showing 9 pillars')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Cloud Computing' })).toBeChecked();
+
+  await page.getByRole('checkbox', { name: 'Artificial Intelligence' }).uncheck();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get('pillars') ?? '')
+    .not.toContain('artificial-intelligence');
+  await expect(page.getByRole('checkbox', { name: 'Artificial Intelligence' })).not.toBeChecked();
+
+  await technologySummary.click();
+  await expect(page.getByRole('checkbox', { name: 'Cloud Computing' })).not.toBeVisible();
 });
 
 test('save moves fixture items without leaving the feed', async ({ page }) => {
@@ -159,11 +200,25 @@ test('owner feedback controls tune and hide fixture items', async ({ page }) => 
   await expect(page.locator('article').filter({ hasText: fixture.title })).toHaveCount(0);
 });
 
-test('AI eval route runs without live OpenAI access', async ({ request }) => {
-  const response = await request.post('/api/ai/evals', { maxRedirects: 0 });
+test('AI summary button is hidden until the API key test succeeds', async ({ page }) => {
+  clearStoredOpenAiApiKey();
+  const fixture = seedFeedbackFixture();
+  await page.goto(`/?pillars=${FIXTURE_PILLAR}`);
 
-  expect(response.status()).toBe(303);
-  expect(response.headers().location).toContain('evals=success');
+  const card = page.locator('article').filter({ hasText: fixture.title }).first();
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('button', { name: 'AI summary' })).toHaveCount(0);
+});
+
+test('AI summary button is visible after the API key test succeeds', async ({ page }) => {
+  expect(saveOpenAiApiKey('sk-test-valid-local-key-123456').status).toBe('success');
+  expect(recordOpenAiApiKeyTestResult('success', null).status).toBe('success');
+  const fixture = seedFeedbackFixture();
+  await page.goto(`/?pillars=${FIXTURE_PILLAR}`);
+
+  const card = page.locator('article').filter({ hasText: fixture.title }).first();
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('button', { name: 'AI summary' })).toBeVisible();
 });
 
 test('security headers include a nonce-based content security policy', async ({ request }) => {

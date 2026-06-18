@@ -3,7 +3,7 @@ description: In The Know project standards, quality gates, and discipline (alway
 alwaysApply: true
 ---
 
-# In The Know — Cursor Rules
+# In The Know - Cursor Rules
 
 Authoritative detail: `AGENTS.md`. Current product state and certification: `PLAN.md`.
 Applied changes: `CHANGELOG.md`.
@@ -14,8 +14,8 @@ Lighthouse.
 
 Current app capabilities include public-feed ingestion, dashboard, source health, source
 quality, feedback, favorites, mute rules, OPML import/export, feed discovery, source
-suggestions, Docker worker, optional OpenAI curation, AI evals, prompt tools, similarity,
-draft export, backup, restore verification, metrics, and nonce CSP.
+suggestions, Docker worker, optional OpenAI pillar classification and article TLDR
+summaries, backup, restore verification, metrics, and nonce CSP.
 
 ## Communication
 

@@ -20,7 +20,119 @@ export type SeedSource = {
   pillarSlugs: readonly PillarSlug[];
 };
 
-export const SEED_SOURCES: readonly SeedSource[] = [
+const REDDIT_FEED_BASE_URL = 'https://www.reddit.com/r';
+const REDDIT_HOMEPAGE_BASE_URL = 'https://www.reddit.com/r';
+const SUBREDDIT_ID_PATTERN = /[^a-z0-9]+/gi;
+const EDGE_DASH_PATTERN = /^-|-$/g;
+
+const PILLAR_SUBREDDITS: Record<PillarSlug, readonly string[]> = {
+  'artificial-intelligence': ['artificial', 'OpenAI', 'singularity'],
+  'machine-learning': ['MachineLearning', 'learnmachinelearning', 'mlops'],
+  cybersecurity: ['cybersecurity', 'netsec', 'blueteamsec'],
+  'cloud-computing': ['cloudcomputing', 'aws', 'Azure'],
+  'consumer-tech': ['gadgets', 'technology', 'hardware'],
+  'mobile-tech': ['Android', 'iOSProgramming', 'mobiledev'],
+  gaming: ['Games', 'pcgaming', 'gamedev'],
+  'robotics-automation': ['robotics', 'ROS', 'drones'],
+  'blockchain-web3': ['CryptoCurrency', 'ethereum', 'defi'],
+  'emerging-tech': ['Futurology', 'augmentedreality', 'virtualreality'],
+  'software-engineering': ['softwareengineering', 'programming', 'ExperiencedDevs'],
+  'web-development': ['webdev', 'Frontend', 'nextjs'],
+  'devops-sre': ['devops', 'sre', 'homelab'],
+  'data-engineering': ['dataengineering', 'bigdata', 'databases'],
+  'open-source': ['opensource', 'linux', 'selfhosted'],
+  'programming-languages': ['ProgrammingLanguages', 'rust', 'Python'],
+  'engineering-general': ['AskEngineers', 'engineering', 'engineeringstudents'],
+  'electrical-engineering': ['ECE', 'ElectricalEngineering', 'embedded'],
+  'mechanical-engineering': ['MechanicalEngineering', 'CAD', '3Dprinting'],
+  'aerospace-engineering': ['aerospace', 'rocketry', 'aviation'],
+  'managed-services': ['msp', 'smallbusinessIT', 'techsupport'],
+  'it-channel': ['ITManagers', 'networking', 'sysadmin'],
+  startups: ['startups', 'Startup_Ideas', 'ycombinator'],
+  entrepreneurship: ['Entrepreneur', 'sweatystartup', 'business'],
+  'product-management': ['ProductManagement', 'ProductMarketing', 'UXResearch'],
+  marketing: ['marketing', 'digital_marketing', 'SEO'],
+  sales: ['sales', 'salesforce', 'businessdevelopment'],
+  'leadership-management': ['management', 'leadership', 'humanresources'],
+  'remote-work': ['remotework', 'digitalnomad', 'WFH'],
+  'manufacturing-industry': ['manufacturing', 'supplychain', 'industrialengineering'],
+  'science-general': ['science', 'askscience', 'EverythingScience'],
+  'space-astronomy': ['space', 'astronomy', 'nasa'],
+  physics: ['Physics', 'AskPhysics', 'quantum'],
+  'biology-biotech': ['biology', 'biotech', 'genetics'],
+  'climate-environment': ['climate', 'environment', 'sustainability'],
+  neuroscience: ['neuroscience', 'neuro', 'cogsci'],
+  chemistry: ['chemistry', 'chemhelp', 'ChemicalEngineering'],
+  'health-general': ['Health', 'medicine', 'publichealth'],
+  'fitness-exercise': ['fitness', 'bodyweightfitness', 'running'],
+  nutrition: ['nutrition', 'EatCheapAndHealthy', 'ScientificNutrition'],
+  'mental-health': ['mentalhealth', 'Anxiety', 'therapy'],
+  sleep: ['sleep', 'insomnia', 'SleepApnea'],
+  longevity: ['longevity', 'biohackers', 'Supplements'],
+  'self-improvement': ['selfimprovement', 'DecidingToBeBetter', 'confidence'],
+  productivity: ['productivity', 'GTD', 'Notion'],
+  'habits-behavior': ['habits', 'theXeffect', 'nonzeroday'],
+  'mindfulness-meditation': ['Meditation', 'mindfulness', 'Stoicism'],
+  'career-development': ['careers', 'cscareerquestions', 'jobs'],
+  'learning-skills': ['IWantToLearn', 'GetStudying', 'languagelearning'],
+  'personal-finance': ['personalfinance', 'financialindependence', 'povertyfinance'],
+  'investing-markets': ['investing', 'stocks', 'SecurityAnalysis'],
+  'crypto-markets': ['CryptoMarkets', 'BitcoinMarkets', 'ethfinance'],
+  economy: ['economics', 'Economy', 'AskEconomics'],
+  'real-estate': ['realestate', 'RealEstateInvesting', 'homeowners'],
+  fintech: ['fintech', 'Banking', 'payments'],
+  'world-news': ['worldnews', 'news', 'geopolitics'],
+  'politics-policy': ['politics', 'PoliticalDiscussion', 'neutralpolitics'],
+  education: ['education', 'Teachers', 'highereducation'],
+  philosophy: ['philosophy', 'askphilosophy', 'AcademicPhilosophy'],
+  history: ['history', 'AskHistorians', 'HistoryPorn'],
+  'law-justice': ['law', 'legaladvice', 'LawSchool'],
+  'design-ux': ['userexperience', 'UXDesign', 'design'],
+  'writing-journalism': ['writing', 'journalism', 'freelanceWriters'],
+  photography: ['photography', 'photocritique', 'analog'],
+  'film-tv': ['movies', 'television', 'TrueFilm'],
+  music: ['Music', 'LetsTalkMusic', 'WeAreTheMusicMakers'],
+  travel: ['travel', 'solotravel', 'Shoestring'],
+  'food-cooking': ['Cooking', 'recipes', 'AskCulinary'],
+  'books-reading': ['books', 'suggestmeabook', 'literature'],
+  'diy-making': ['DIY', 'woodworking', 'maker'],
+  'outdoors-adventure': ['camping', 'hiking', 'Ultralight'],
+};
+
+function redditSource(pillarSlug: PillarSlug, subreddit: string): SeedSource {
+  const sourceId = subreddit
+    .toLowerCase()
+    .replace(SUBREDDIT_ID_PATTERN, '-')
+    .replace(EDGE_DASH_PATTERN, '');
+  return {
+    id: `reddit-${pillarSlug}-${sourceId}`,
+    name: `Reddit ${subreddit}`,
+    url: `${REDDIT_FEED_BASE_URL}/${subreddit}/.rss`,
+    homepageUrl: `${REDDIT_HOMEPAGE_BASE_URL}/${subreddit}/`,
+    kind: 'reddit',
+    description: `Public Reddit feed for ${subreddit}.`,
+    pillarSlugs: [pillarSlug],
+  };
+}
+
+function isConfiguredPillarSlug(value: string): value is PillarSlug {
+  return Object.hasOwn(PILLAR_SUBREDDITS, value);
+}
+
+function configuredPillarSlug(value: string): PillarSlug {
+  if (isConfiguredPillarSlug(value)) {
+    return value;
+  }
+
+  throw new Error(`Unknown configured pillar: ${value}`);
+}
+
+const PILLAR_REDDIT_SOURCES: readonly SeedSource[] = Object.entries(PILLAR_SUBREDDITS).flatMap(
+  ([pillarSlug, subreddits]) =>
+    subreddits.map((subreddit) => redditSource(configuredPillarSlug(pillarSlug), subreddit)),
+);
+
+const DIRECT_SOURCES: readonly SeedSource[] = [
   {
     id: 'hacker-news-main',
     name: 'Hacker News',
@@ -190,3 +302,5 @@ export const SEED_SOURCES: readonly SeedSource[] = [
     pillarSlugs: ['software-engineering', 'web-development', 'cloud-computing'],
   },
 ];
+
+export const SEED_SOURCES: readonly SeedSource[] = [...DIRECT_SOURCES, ...PILLAR_REDDIT_SOURCES];

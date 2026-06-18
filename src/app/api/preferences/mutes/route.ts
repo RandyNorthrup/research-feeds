@@ -7,7 +7,7 @@ import {
   setMuteRuleEnabled,
   type PreferenceMutationSummary,
 } from '@/lib/dashboard/preferences';
-import { appRedirectUrl } from '@/lib/http/redirect';
+import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 
 const REDIRECT_STATUS = 303;
 const MUTE_ACTIONS = ['add', 'enable', 'disable', 'delete'] as const;
@@ -35,6 +35,7 @@ function redirectFromForm(
   if (returnPillars.length > 0) {
     redirectUrl.searchParams.set('pillars', returnPillars);
   }
+  applyReturnView(redirectUrl, formData);
 
   return NextResponse.redirect(redirectUrl, REDIRECT_STATUS);
 }

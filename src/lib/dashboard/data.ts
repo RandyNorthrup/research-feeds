@@ -2,10 +2,8 @@ import { desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { getDb } from '@/lib/db/client';
 import {
-  aiClusterSummaries,
-  aiDailyBriefs,
+  aiArticleSummaries,
   aiItemScores,
-  aiItemSummaries,
   aiRuns,
   aiUsageEvents,
   ingestionRuns,
@@ -50,13 +48,13 @@ type DashboardItem = {
   pillarSlugs: readonly string[];
   deterministicScore: number;
   aiScore: number | null;
-  aiSummary: string | null;
-  keyPoints: readonly string[];
-  contentIdeas: readonly string[];
   whyShown: string | null;
   confidence: number | null;
-  riskFlags: readonly string[];
   isSaved: boolean;
+  articleSummary: {
+    tldr: string;
+    generatedAt: string;
+  } | null;
 };
 
 type SavedDashboardItem = {
@@ -72,22 +70,6 @@ type SavedDashboardItem = {
 
 export type DashboardData = {
   items: readonly DashboardItem[];
-  clusters: readonly {
-    title: string;
-    summary: string;
-    whyMatters: string;
-    itemIds: readonly string[];
-    pillarSlugs: readonly string[];
-    contentIdeas: readonly string[];
-  }[];
-  dailyBrief: {
-    generatedForDate: string;
-    title: string;
-    summary: string;
-    highlights: readonly string[];
-    nextActions: readonly string[];
-    contentIdeas: readonly string[];
-  } | null;
   latestAiRun: {
     status: string;
     model: string;
@@ -111,21 +93,6 @@ export type DashboardData = {
 type DashboardOptions = {
   includeAiFeatures?: boolean;
 };
-
-function parseJsonArray(value: string | null): readonly string[] {
-  if (value === null) {
-    return [];
-  }
-
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed)
-      ? parsed.filter((entry): entry is string => typeof entry === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
 
 function recencyScore(publishedAt: string | null): number {
   if (publishedAt === null) {
@@ -283,79 +250,6 @@ function savedItems(
   return Array.from(byId.values());
 }
 
-function latestSuccessfulAiRunId(): string | null {
-  return (
-    getDb()
-      .select({ id: aiRuns.id })
-      .from(aiRuns)
-      .where(eq(aiRuns.status, 'success'))
-      .orderBy(desc(aiRuns.startedAt))
-      .limit(1)
-      .get()?.id ?? null
-  );
-}
-
-function aiClusters(runId: string | null): DashboardData['clusters'] {
-  if (runId === null) {
-    return [];
-  }
-
-  return getDb()
-    .select({
-      title: aiClusterSummaries.title,
-      summary: aiClusterSummaries.summary,
-      whyMatters: aiClusterSummaries.whyMatters,
-      itemIdsJson: aiClusterSummaries.itemIdsJson,
-      pillarSlugsJson: aiClusterSummaries.pillarSlugsJson,
-      contentIdeasJson: aiClusterSummaries.contentIdeasJson,
-    })
-    .from(aiClusterSummaries)
-    .where(eq(aiClusterSummaries.runId, runId))
-    .all()
-    .map((row) => ({
-      title: row.title,
-      summary: row.summary,
-      whyMatters: row.whyMatters,
-      itemIds: parseJsonArray(row.itemIdsJson),
-      pillarSlugs: parseJsonArray(row.pillarSlugsJson),
-      contentIdeas: parseJsonArray(row.contentIdeasJson),
-    }));
-}
-
-function dailyBrief(runId: string | null): DashboardData['dailyBrief'] {
-  if (runId === null) {
-    return null;
-  }
-
-  const row =
-    getDb()
-      .select({
-        generatedForDate: aiDailyBriefs.generatedForDate,
-        title: aiDailyBriefs.title,
-        summary: aiDailyBriefs.summary,
-        highlightsJson: aiDailyBriefs.highlightsJson,
-        nextActionsJson: aiDailyBriefs.nextActionsJson,
-        contentIdeasJson: aiDailyBriefs.contentIdeasJson,
-      })
-      .from(aiDailyBriefs)
-      .where(eq(aiDailyBriefs.runId, runId))
-      .limit(1)
-      .get() ?? null;
-
-  if (row === null) {
-    return null;
-  }
-
-  return {
-    generatedForDate: row.generatedForDate,
-    title: row.title,
-    summary: row.summary,
-    highlights: parseJsonArray(row.highlightsJson),
-    nextActions: parseJsonArray(row.nextActionsJson),
-    contentIdeas: parseJsonArray(row.contentIdeasJson),
-  };
-}
-
 export function getDashboardData(
   pillarSlugs: readonly string[] = [],
   options: DashboardOptions = {},
@@ -384,16 +278,14 @@ export function getDashboardData(
       aiScore: aiItemScores.finalScore,
       whyShown: aiItemScores.whyShown,
       confidence: aiItemScores.confidence,
-      riskFlagsJson: aiItemScores.riskFlagsJson,
-      aiSummary: aiItemSummaries.summary,
-      keyPointsJson: aiItemSummaries.keyPointsJson,
-      contentIdeasJson: aiItemSummaries.contentIdeasJson,
+      articleSummaryTldr: aiArticleSummaries.tldr,
+      articleSummaryGeneratedAt: aiArticleSummaries.generatedAt,
     })
     .from(items)
     .innerJoin(sources, eq(items.sourceId, sources.id))
     .innerJoin(itemPillars, eq(items.id, itemPillars.itemId))
     .leftJoin(aiItemScores, eq(items.id, aiItemScores.itemId))
-    .leftJoin(aiItemSummaries, eq(items.id, aiItemSummaries.itemId))
+    .leftJoin(aiArticleSummaries, eq(items.id, aiArticleSummaries.itemId))
     .where(inArray(itemPillars.pillarSlug, selectedPillars))
     .orderBy(
       includeAiFeatures
@@ -426,13 +318,16 @@ export function getDashboardData(
         pillarSlugs: [row.pillarSlug],
         deterministicScore,
         aiScore: includeAiFeatures ? row.aiScore : null,
-        aiSummary: includeAiFeatures ? row.aiSummary : null,
-        keyPoints: includeAiFeatures ? parseJsonArray(row.keyPointsJson) : [],
-        contentIdeas: includeAiFeatures ? parseJsonArray(row.contentIdeasJson) : [],
         whyShown: includeAiFeatures ? row.whyShown : null,
         confidence: includeAiFeatures ? row.confidence : null,
-        riskFlags: includeAiFeatures ? parseJsonArray(row.riskFlagsJson) : [],
         isSaved: feedback?.isSaved ?? false,
+        articleSummary:
+          row.articleSummaryTldr === null || row.articleSummaryGeneratedAt === null
+            ? null
+            : {
+                tldr: row.articleSummaryTldr,
+                generatedAt: row.articleSummaryGeneratedAt,
+              },
       });
       continue;
     }
@@ -451,7 +346,6 @@ export function getDashboardData(
     .where(eq(sourceHealth.lastStatus, 'success'))
     .all().length;
   const aiRun = includeAiFeatures ? latestAiRun() : null;
-  const successfulAiRunId = includeAiFeatures ? latestSuccessfulAiRunId() : null;
 
   return {
     items: Array.from(byId.values())
@@ -465,8 +359,6 @@ export function getDashboardData(
         return rightScore - leftScore;
       })
       .slice(0, DEFAULT_ITEM_LIMIT),
-    clusters: aiClusters(successfulAiRunId),
-    dailyBrief: dailyBrief(successfulAiRunId),
     latestAiRun:
       aiRun === null
         ? null

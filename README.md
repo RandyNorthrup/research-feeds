@@ -1,62 +1,64 @@
 # In The Know
 
-Personal home-desktop Docker curation dashboard. Scheduled jobs pull public,
-account-free RSS/Atom-style sources for topic pillars: website feeds, Reddit
-`.rss`, Bluesky public profile RSS, arXiv RSS, Hacker News RSS, GitHub feeds,
-YouTube channel feeds, and other public website feeds. You pick pillars, and the
-dashboard generates a private feed of content you are interested in.
+Personal home-desktop Docker dashboard for curating public, account-free feed
+content by topic pillar. It runs locally, stores everything in SQLite, and has no
+login screen or account system.
 
-Optional OpenAI curation can rank, summarize, cluster, brief, and explain
-retrieved items. AI dashboard controls are hidden unless `AI_UI_ENABLED=true`.
-The dashboard is localhost-only and has no login screen or account system.
+The app pulls public RSS/Atom-style sources, including website feeds, Reddit
+`.rss`, Bluesky public profile RSS, arXiv RSS, Hacker News RSS, GitHub feeds,
+YouTube channel feeds, and other public website feeds. Each pillar has at least
+three seeded public sources. OpenAI is optional and handles two local workflows:
+pillar classification/ranking and on-demand article TLDR summaries.
 
 ## Stack
 
 | Layer | Choice |
 |---|---|
 | Runtime | Node.js 24 |
-| Framework | Next.js 16 (App Router, React 19) |
-| Language | TypeScript 6 (strict) |
+| Framework | Next.js 16 App Router, React 19 |
+| Language | TypeScript 6 strict mode |
 | Data | SQLite via `better-sqlite3` and Drizzle |
 | Feeds | `rss-parser` |
 | AI | OpenAI Responses API via `openai` |
 | Scheduling | `node-cron` |
 | Validation | Zod 4 |
-| Lint / Format | ESLint 9 (flat, type-aware) + Prettier 3 |
+| Lint / Format | ESLint 9 flat config + Prettier 3 |
 | Dead code | knip |
-| Tests | Vitest 4 (unit/integration) + Playwright (e2e) |
-| Container | Docker (multi-stage, standalone, non-root) |
+| Tests | Vitest 4 + Playwright |
+| Container | Docker multi-stage standalone image, non-root runtime |
 | CI | GitHub Actions |
 
 ## Current Capabilities
 
-- Public feed ingestion for RSS/Atom sources, Reddit `.rss`, Bluesky public
-  profile RSS, arXiv RSS, Hacker News RSS, GitHub/YouTube/public website feeds.
-- SQLite persistence with source health, ingestion runs, item dedupe, pillar
-  tagging, 30-day pruning, per-source failure cooldown, source quality scoring,
-  and stale-feed recommendations.
-- Owner-managed sources with feed URL validation, test fetches, enable/disable,
-  remove/hide controls, OPML import/export, website feed discovery, and scored
-  source suggestions for owner approval.
-- Dashboard with pillar filters, manual refresh, source health, save/hide
-  feedback, more/less feedback, named favorite pillar lists, mute rules, saved
-  for later tab, save-in-place without feed navigation, saved-item feed
-  exclusion, and deterministic ranking by default.
-- Optional OpenAI curation with schema-validated ranking, summaries, key points,
-  "why shown", confidence, risk flags, story clusters, daily briefs, private
-  content ideas, owner feedback weighting, prompt-version records,
-  token-usage/cost logging, and dashboard controls gated by `AI_UI_ENABLED`.
-- AI eval fixtures, prompt comparison, brief history, local similarity detection,
-  and Markdown draft-bundle export run without live OpenAI access.
-- Local SQLite backup, restore verification, backup history, OPML export,
-  database optimize controls, restore script, and runtime metrics.
-- Docker supervisor runs the Next.js server plus hourly worker in one container;
-  the worker can run AI curation after ingestion when enabled.
-- Localhost-only personal dashboard with no auth flow and nonce-based CSP.
+- Public feed ingestion for RSS/Atom, Reddit `.rss`, Bluesky profile RSS, arXiv,
+  Hacker News, GitHub, YouTube, and public website feeds.
+- Source seeding with at least three public sources per pillar, plus
+  owner-managed source CRUD, source test fetches, enable/disable/hide controls,
+  OPML import/export, feed discovery, and scored source suggestions.
+- SQLite persistence with source health, source quality, ingestion runs,
+  canonical URL dedupe, excerpt cleanup, 30-day item pruning, per-source
+  cooldown, and runtime metrics.
+- Dashboard with collapsible checkbox pillar filters, favorite pillar lists,
+  manual refresh, deterministic ranking, save/hide/more/less feedback, mute
+  rules, Saved For Later tab, and saved-item exclusion from the main feed.
+- Settings tab for source management, mute rules, OpenAI API key entry, and an
+  optional keyword fallback toggle. Keyword fallback is off by default.
+- Status tab for source health, source quality, metrics, restore verification,
+  database optimize, and low-quality source pausing.
+- Optional OpenAI pillar curation with schema-constrained JSON, Zod validation,
+  valid pillar enums, AI score/confidence, "why shown", token/cost logging,
+  retry/backoff, daily caps, and request timeout controls.
+- AI summary buttons appear on feed items only after an API key is configured and
+  successfully tested. Summaries fetch the source article, produce a TLDR, and
+  can be exported as HTML with reference links.
+- Local SQLite backup creation, backup history, backup retention, restore
+  verification, offline restore script, and nonce-based CSP/security headers.
+- Docker supervisor runs the Next.js server plus the scheduled ingestion worker
+  in one localhost-bound container.
 
 ## Requirements
 
-- Node.js >= 22.19 (the repo pins 24.13 in `.nvmrc`).
+- Node.js >= 22.19.0. The repo pins Node 24.13 in `.nvmrc`.
 - npm.
 - Docker for container builds/runs.
 
@@ -67,7 +69,7 @@ npm ci
 cp .env.example .env
 ```
 
-## Development Commands
+## Development
 
 ```bash
 npm run dev     # start Next.js dev server at http://localhost:3000
@@ -75,16 +77,15 @@ npm run build   # production build
 npm run start   # serve the standalone production build
 ```
 
-## Test Commands
+## Tests
 
 ```bash
-npm run test             # all Vitest suites
-npm run test:unit        # unit tests
-npm run test:integration # integration tests
-npm run test:e2e         # Playwright e2e
-npm run test:e2e:live    # live feed + OpenAI smoke test
-npm run test:watch       # Vitest watch mode
-npm run quality:lighthouse # Lighthouse perf/a11y/best-practices gate
+npm run test               # all Vitest suites
+npm run test:unit          # unit tests
+npm run test:integration   # integration tests
+npm run test:e2e           # Playwright e2e
+npm run test:e2e:live      # live OpenAI curation + article summary/export test
+npm run quality:lighthouse # Lighthouse gate
 ```
 
 `npm run test:e2e` needs Playwright Chromium installed:
@@ -93,10 +94,9 @@ npm run quality:lighthouse # Lighthouse perf/a11y/best-practices gate
 npx playwright install chromium
 ```
 
-`npm run test:e2e:live` requires `LIVE_E2E=true`, `AI_UI_ENABLED=true`, and
-`OPENAI_API_KEY`.
+`npm run test:e2e:live` requires `LIVE_E2E=true` and `OPENAI_API_KEY`.
 
-## Quality Commands
+## Quality
 
 ```bash
 npm run format:check    # Prettier check
@@ -109,7 +109,7 @@ npm run quality:ci      # quality + audit + e2e + Lighthouse
 npm run maintenance:restore -- --backup=./backups/example.db --target=./data/in-the-know.db
 ```
 
-## Environment Variables
+## Environment
 
 Documented in [`.env.example`](.env.example).
 
@@ -123,11 +123,10 @@ Documented in [`.env.example`](.env.example).
 | `RETENTION_DAYS` | no | `30` | Stale item retention window |
 | `BACKUP_DIR` | no | `./backups` | SQLite backup output directory |
 | `BACKUP_RETENTION_DAYS` | no | `30` | Local backup file retention |
-| `AI_CURATION_ENABLED` | no | `false` | Enables scheduled/manual AI curation when a key is present |
-| `AI_UI_ENABLED` | no | `false` | Shows AI controls and AI-generated dashboard sections |
-| `OPENAI_API_KEY` | no | - | Optional key for AI curation; keep in ignored env only |
-| `OPENAI_MODEL` | no | `gpt-5.4-mini` | OpenAI model used for curation |
-| `AI_MAX_ITEMS_PER_RUN` | no | `12` | Max candidate items per AI curation run |
+| `AI_CURATION_ENABLED` | no | `false` | Enables scheduled worker curation after ingestion when the OpenAI key has a successful test |
+| `OPENAI_API_KEY` | no | - | Optional key; can also be entered in Settings |
+| `OPENAI_MODEL` | no | `gpt-5.4-mini` | OpenAI model used for curation and summaries |
+| `AI_MAX_ITEMS_PER_RUN` | no | `12` | Max candidate items per AI run |
 | `AI_DAILY_ITEM_LIMIT` | no | `100` | Max AI-scored items per day |
 | `AI_REQUEST_TIMEOUT_MS` | no | `30000` | OpenAI request timeout |
 
@@ -138,35 +137,27 @@ Environment variables are validated at startup by `src/instrumentation.ts`.
 ```text
 .
 |-- src/
-|   |-- app/                 # Next.js App Router pages and API routes
+|   |-- app/                 # Next.js pages and API routes
 |   |-- instrumentation.ts   # startup env validation and boot log
 |   `-- lib/
-|       |-- ai/              # optional OpenAI curation
+|       |-- ai/              # OpenAI curation and article summaries
 |       |-- config/          # env and logger
-|       |-- dashboard/       # dashboard queries and feedback
+|       |-- dashboard/       # dashboard queries, preferences, feedback
 |       |-- db/              # SQLite schema and migrations
 |       |-- http/            # request/redirect helpers
-|       |-- ingestion/       # feed normalization, tagging, persistence
+|       |-- ingestion/       # feed normalization, scoring, persistence
 |       |-- maintenance/     # SQLite backup and optimize routines
-|       |-- pillars/         # catalog and types
-|       `-- sources/         # source catalog and URL validation
-|-- docker/
-|   |-- entrypoint.mjs       # web + worker supervisor
-|   `-- worker.mjs           # cron-triggered ingestion
-|-- scripts/
-|   |-- lighthouse-check.mjs
-|   |-- restore-backup.mjs
-|   `-- serve-standalone.mjs
-|-- tests/
-|   |-- e2e/
-|   |-- integration/
-|   `-- unit/
+|       |-- metrics/         # runtime metrics
+|       |-- pillars/         # pillar catalog and types
+|       `-- sources/         # source catalog, validation, OPML, discovery
+|-- docker/                  # web/worker supervisor and scheduled worker
+|-- scripts/                 # Lighthouse, restore, standalone serve helpers
+|-- tests/                   # unit, integration, e2e
 |-- Dockerfile
 |-- docker-compose.yml
 |-- PLAN.md
 |-- CHANGELOG.md
-|-- AGENTS.md
-`-- CLAUDE.md
+`-- AGENTS.md
 ```
 
 ## Docker
@@ -182,13 +173,15 @@ or:
 docker compose up --build
 ```
 
-The container runs as a non-root user, exposes a `/api/health` health check,
-binds to localhost by default, and stores SQLite data/backups in Docker volumes.
+The container runs as a non-root user, exposes `/api/health`, binds to localhost
+by default, and stores SQLite data/backups in Docker volumes.
 
 ## Security Notes
 
 - No secrets belong in the repo. `.env` is gitignored; `.env.example` documents
   variable names only.
+- The OpenAI key can be stored locally through Settings or provided through an
+  ignored local env file. The UI never displays the stored key.
 - Environment input is schema-validated at startup.
 - Security response headers and nonce-based Content Security Policy are applied
   to dynamic routes.
@@ -199,4 +192,4 @@ binds to localhost by default, and stores SQLite data/backups in Docker volumes.
 - `tsc` cannot find Next types / `next-env.d.ts`: run `npm run build` or
   `npm run dev` once.
 - Playwright e2e cannot launch a browser: run `npx playwright install chromium`.
-- `npm ci` engine error: install Node >= 22.19.
+- `npm ci` engine error: install Node >= 22.19.0.

@@ -12,6 +12,7 @@ import {
   sources,
 } from '@/lib/db/schema';
 import { recordMetric } from '@/lib/metrics/service';
+import { getAppSettings } from '@/lib/dashboard/preferences';
 import { seedSources } from '@/lib/sources/seed';
 
 import { fetchFeedSource } from './feed-adapter';
@@ -199,9 +200,15 @@ function markSourceFailure(sourceId: string, fetchedAt: string, errorMessage: st
     .run();
 }
 
-async function ingestOneSource(source: FeedSource, fetchedAt: string): Promise<SourceFetchResult> {
+async function ingestOneSource(
+  source: FeedSource,
+  fetchedAt: string,
+  options: { keywordFallbackEnabled: boolean },
+): Promise<SourceFetchResult> {
   try {
-    const fetchedItems = await fetchFeedSource(source);
+    const fetchedItems = await fetchFeedSource(source, {
+      keywordFallbackEnabled: options.keywordFallbackEnabled,
+    });
     for (const item of fetchedItems) {
       insertItem(item, fetchedAt);
     }
@@ -234,6 +241,7 @@ export async function ingestSources(
   const db = getDb();
   const runId = crypto.randomUUID();
   const startedAt = new Date().toISOString();
+  const appSettings = getAppSettings();
   const selectedSources = getEnabledSources(options.pillarSlugs);
 
   db.insert(ingestionRuns)
@@ -254,7 +262,13 @@ export async function ingestSources(
   const results: SourceFetchResult[] = [];
   for (const sourceChunk of chunk(selectedSources, CONCURRENCY_LIMIT)) {
     results.push(
-      ...(await Promise.all(sourceChunk.map((source) => ingestOneSource(source, startedAt)))),
+      ...(await Promise.all(
+        sourceChunk.map((source) =>
+          ingestOneSource(source, startedAt, {
+            keywordFallbackEnabled: appSettings.keywordPillarFallbackEnabled,
+          }),
+        ),
+      )),
     );
   }
   const afterCount = db.select({ id: items.id }).from(items).all().length;

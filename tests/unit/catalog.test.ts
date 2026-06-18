@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { groupPillarsByCategory, PILLARS } from '@/lib/pillars/catalog';
 import { PILLAR_CATEGORIES } from '@/lib/pillars/types';
+import { SEED_SOURCES } from '@/lib/sources/catalog';
 
 const MIN_EXPECTED_PILLARS = 50;
+const MIN_SOURCES_PER_PILLAR = 3;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 describe('pillar catalog', () => {
@@ -45,5 +47,19 @@ describe('pillar catalog', () => {
     );
     expect(order).toEqual([...expectedOrder]);
     expect(groups.flatMap((group) => group.pillars).length).toBe(PILLARS.length);
+  });
+
+  it('has at least three seeded sources for every pillar', () => {
+    for (const pillar of PILLARS) {
+      const sourceCount = SEED_SOURCES.filter((source) =>
+        source.pillarSlugs.includes(pillar.slug),
+      ).length;
+      expect(sourceCount, pillar.slug).toBeGreaterThanOrEqual(MIN_SOURCES_PER_PILLAR);
+    }
+  });
+
+  it('keeps seeded source URLs unique', () => {
+    const urls = SEED_SOURCES.map((source) => source.url);
+    expect(new Set(urls).size).toBe(urls.length);
   });
 });

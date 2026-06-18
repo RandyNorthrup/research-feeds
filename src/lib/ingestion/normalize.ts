@@ -11,8 +11,14 @@ const TRACKING_PARAM_PREFIXES = ['utm_'];
 const TRACKING_PARAMS = new Set(['fbclid', 'gclid', 'mc_cid', 'mc_eid', 'ref']);
 const HTML_TAG_PATTERN = /<[^>]*>/g;
 const WHITESPACE_PATTERN = /\s+/g;
-const MIN_KEYWORD_SCORE = 1;
-const FALLBACK_SOURCE_SCORE = 1;
+const SOURCE_PILLAR_SCORE = 100;
+const KEYWORD_SOURCE_BOOST = 8;
+const KEYWORD_FALLBACK_BASE_SCORE = 45;
+const KEYWORD_FALLBACK_MATCH_SCORE = 5;
+
+type ScorePillarOptions = {
+  keywordFallbackEnabled?: boolean;
+};
 
 export function stableId(input: string): string {
   return crypto.createHash(HASH_ALGORITHM).update(input).digest('hex').slice(0, ID_LENGTH);
@@ -52,28 +58,33 @@ export function scorePillars(
   sourcePillars: readonly string[],
   title: string,
   excerpt: string,
+  options: ScorePillarOptions = {},
 ): readonly ItemPillarScore[] {
-  const haystack = `${title} ${excerpt}`.toLowerCase();
-  const scores = PILLARS.map((pillar) => {
-    const keywordScore = pillar.keywords.reduce((total, keyword) => {
-      return haystack.includes(keyword.toLowerCase()) ? total + MIN_KEYWORD_SCORE : total;
-    }, 0);
-    const sourceScore = sourcePillars.includes(pillar.slug) ? FALLBACK_SOURCE_SCORE : 0;
-
-    return {
-      pillarSlug: pillar.slug,
-      score: keywordScore + sourceScore,
-    };
-  })
-    .filter((score) => score.score > 0)
-    .sort((left, right) => right.score - left.score);
-
-  if (scores.length > 0) {
-    return scores;
+  const scores = new Map<string, number>(
+    sourcePillars.map((pillarSlug) => [pillarSlug, SOURCE_PILLAR_SCORE] as const),
+  );
+  if (options.keywordFallbackEnabled !== true) {
+    return Array.from(scores.entries()).map(([pillarSlug, score]) => ({ pillarSlug, score }));
   }
 
-  return sourcePillars.map((pillarSlug) => ({
-    pillarSlug,
-    score: FALLBACK_SOURCE_SCORE,
-  }));
+  const haystack = `${title} ${excerpt}`.toLowerCase();
+  for (const pillar of PILLARS) {
+    const keywordMatches = pillar.keywords.filter((keyword) =>
+      haystack.includes(keyword.toLowerCase()),
+    ).length;
+    if (keywordMatches === 0) {
+      continue;
+    }
+
+    const currentScore = scores.get(pillar.slug);
+    const keywordScore =
+      currentScore === undefined
+        ? KEYWORD_FALLBACK_BASE_SCORE + keywordMatches * KEYWORD_FALLBACK_MATCH_SCORE
+        : currentScore + keywordMatches * KEYWORD_SOURCE_BOOST;
+    scores.set(pillar.slug, keywordScore);
+  }
+
+  return Array.from(scores.entries())
+    .map(([pillarSlug, score]) => ({ pillarSlug, score }))
+    .sort((left, right) => right.score - left.score);
 }

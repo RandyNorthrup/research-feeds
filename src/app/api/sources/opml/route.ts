@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { appRedirectUrl } from '@/lib/http/redirect';
+import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 import { exportOpml, importOpml } from '@/lib/sources/manage';
 
 const REDIRECT_STATUS = 303;
@@ -41,5 +41,6 @@ export async function POST(request: Request) {
   const redirectUrl = appRedirectUrl(request);
   redirectUrl.searchParams.set('source', summary.status);
   redirectUrl.searchParams.set('message', summary.message.slice(0, 180));
+  applyReturnView(redirectUrl, formData);
   return NextResponse.redirect(redirectUrl, REDIRECT_STATUS);
 }

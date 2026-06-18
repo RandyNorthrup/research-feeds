@@ -8,7 +8,7 @@ import {
   upsertOwnerSource,
   type SourceMutationSummary,
 } from '@/lib/sources/manage';
-import { appRedirectUrl } from '@/lib/http/redirect';
+import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 
 const REDIRECT_STATUS = 303;
 const SOURCE_ACTIONS = ['create', 'enable', 'disable', 'remove', 'test'] as const;
@@ -47,6 +47,7 @@ function redirectFromForm(
   if (returnPillars !== null) {
     redirectUrl.searchParams.set('pillars', returnPillars);
   }
+  applyReturnView(redirectUrl, formData);
 
   return NextResponse.redirect(redirectUrl, REDIRECT_STATUS);
 }

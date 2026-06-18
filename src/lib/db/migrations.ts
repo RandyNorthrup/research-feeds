@@ -100,15 +100,6 @@ const MIGRATIONS: readonly Migration[] = [
         updated_at TEXT NOT NULL
       );
 
-      CREATE TABLE IF NOT EXISTS ai_item_summaries (
-        item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
-        run_id TEXT NOT NULL REFERENCES ai_runs(id) ON DELETE CASCADE,
-        summary TEXT NOT NULL,
-        key_points_json TEXT NOT NULL,
-        content_ideas_json TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
       CREATE TABLE IF NOT EXISTS owner_feedback (
         id TEXT PRIMARY KEY,
         item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
@@ -122,31 +113,8 @@ const MIGRATIONS: readonly Migration[] = [
     `,
   },
   {
-    id: '002_ai_briefs_clusters_usage',
+    id: '002_ai_usage_prompt_versions',
     sql: `
-      CREATE TABLE IF NOT EXISTS ai_cluster_summaries (
-        id TEXT PRIMARY KEY,
-        run_id TEXT NOT NULL REFERENCES ai_runs(id) ON DELETE CASCADE,
-        title TEXT NOT NULL,
-        summary TEXT NOT NULL,
-        why_matters TEXT NOT NULL,
-        item_ids_json TEXT NOT NULL,
-        pillar_slugs_json TEXT NOT NULL,
-        content_ideas_json TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS ai_daily_briefs (
-        run_id TEXT PRIMARY KEY REFERENCES ai_runs(id) ON DELETE CASCADE,
-        generated_for_date TEXT NOT NULL,
-        title TEXT NOT NULL,
-        summary TEXT NOT NULL,
-        highlights_json TEXT NOT NULL,
-        next_actions_json TEXT NOT NULL,
-        content_ideas_json TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
       CREATE TABLE IF NOT EXISTS ai_usage_events (
         id TEXT PRIMARY KEY,
         run_id TEXT NOT NULL REFERENCES ai_runs(id) ON DELETE CASCADE,
@@ -165,7 +133,6 @@ const MIGRATIONS: readonly Migration[] = [
         created_at TEXT NOT NULL
       );
 
-      CREATE INDEX IF NOT EXISTS ai_cluster_summaries_run_id_idx ON ai_cluster_summaries(run_id);
       CREATE INDEX IF NOT EXISTS ai_usage_events_run_id_idx ON ai_usage_events(run_id);
     `,
   },
@@ -211,26 +178,6 @@ const MIGRATIONS: readonly Migration[] = [
         error_message TEXT
       );
 
-      CREATE TABLE IF NOT EXISTS ai_eval_cases (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        fixture_json TEXT NOT NULL,
-        expected_json TEXT NOT NULL,
-        is_enabled INTEGER NOT NULL CHECK (is_enabled IN (0, 1)),
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS ai_eval_runs (
-        id TEXT PRIMARY KEY,
-        status TEXT NOT NULL CHECK (status IN ('success', 'failed')),
-        started_at TEXT NOT NULL,
-        finished_at TEXT NOT NULL,
-        cases_run INTEGER NOT NULL,
-        cases_passed INTEGER NOT NULL,
-        error_message TEXT
-      );
-
       CREATE INDEX IF NOT EXISTS sources_cooldown_until_idx ON sources(cooldown_until);
       CREATE INDEX IF NOT EXISTS favorite_lists_active_idx ON favorite_lists(is_active);
       CREATE INDEX IF NOT EXISTS mute_rules_enabled_idx ON mute_rules(is_enabled);
@@ -244,7 +191,7 @@ const MIGRATIONS: readonly Migration[] = [
     `,
   },
   {
-    id: '005_hardening_completion',
+    id: '005_operations_completion',
     sql: `
       CREATE TABLE IF NOT EXISTS source_quality_snapshots (
         source_id TEXT PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,
@@ -253,24 +200,6 @@ const MIGRATIONS: readonly Migration[] = [
         recommendation TEXT NOT NULL CHECK (recommendation IN ('keep', 'watch', 'pause', 'review')),
         reason TEXT NOT NULL,
         computed_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS prompt_comparisons (
-        id TEXT PRIMARY KEY,
-        left_prompt_version_id TEXT NOT NULL,
-        right_prompt_version_id TEXT NOT NULL,
-        status TEXT NOT NULL CHECK (status IN ('success', 'failed')),
-        summary TEXT NOT NULL,
-        diff_json TEXT NOT NULL,
-        created_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS content_exports (
-        id TEXT PRIMARY KEY,
-        kind TEXT NOT NULL CHECK (kind IN ('markdown_bundle')),
-        title TEXT NOT NULL,
-        body TEXT NOT NULL,
-        created_at TEXT NOT NULL
       );
 
       CREATE TABLE IF NOT EXISTS restore_runs (
@@ -293,22 +222,6 @@ const MIGRATIONS: readonly Migration[] = [
         recorded_at TEXT NOT NULL
       );
 
-      CREATE TABLE IF NOT EXISTS item_embeddings (
-        item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
-        model TEXT NOT NULL,
-        vector_json TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS item_similarities (
-        item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-        similar_item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-        score INTEGER NOT NULL,
-        reason TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        PRIMARY KEY (item_id, similar_item_id)
-      );
-
       CREATE TABLE IF NOT EXISTS source_suggestions (
         id TEXT PRIMARY KEY,
         source_url TEXT NOT NULL,
@@ -323,12 +236,36 @@ const MIGRATIONS: readonly Migration[] = [
       );
 
       CREATE INDEX IF NOT EXISTS source_quality_snapshots_recommendation_idx ON source_quality_snapshots(recommendation);
-      CREATE INDEX IF NOT EXISTS prompt_comparisons_created_at_idx ON prompt_comparisons(created_at);
-      CREATE INDEX IF NOT EXISTS content_exports_created_at_idx ON content_exports(created_at);
       CREATE INDEX IF NOT EXISTS restore_runs_started_at_idx ON restore_runs(started_at);
       CREATE INDEX IF NOT EXISTS app_metrics_name_recorded_at_idx ON app_metrics(name, recorded_at);
-      CREATE INDEX IF NOT EXISTS item_similarities_score_idx ON item_similarities(score);
       CREATE INDEX IF NOT EXISTS source_suggestions_status_idx ON source_suggestions(status);
+    `,
+  },
+  {
+    id: '006_app_settings',
+    sql: `
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
+  {
+    id: '007_ai_article_summaries',
+    sql: `
+      CREATE TABLE IF NOT EXISTS ai_article_summaries (
+        item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+        run_id TEXT NOT NULL REFERENCES ai_runs(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        tldr TEXT NOT NULL,
+        summary_html TEXT NOT NULL,
+        reference_links_json TEXT NOT NULL,
+        source_url TEXT NOT NULL,
+        generated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS ai_article_summaries_generated_at_idx ON ai_article_summaries(generated_at);
     `,
   },
 ];

@@ -26,6 +26,10 @@ type CustomItem = {
   summary?: string;
 };
 
+type FetchFeedSourceOptions = {
+  keywordFallbackEnabled?: boolean;
+};
+
 const parser = new Parser<CustomFeed, CustomItem>({
   timeout: FETCH_TIMEOUT_MS,
   headers: {
@@ -52,7 +56,10 @@ function itemPublishedAt(item: CustomItem): string | null {
   return parsed.toISOString();
 }
 
-export async function fetchFeedSource(source: FeedSource): Promise<readonly NormalizedItem[]> {
+export async function fetchFeedSource(
+  source: FeedSource,
+  options: FetchFeedSourceOptions = {},
+): Promise<readonly NormalizedItem[]> {
   validatePublicFeedUrl(source.url);
   const feed = await parser.parseURL(source.url);
   const items: NormalizedItem[] = [];
@@ -76,7 +83,7 @@ export async function fetchFeedSource(source: FeedSource): Promise<readonly Norm
       author: item.creator ?? item.author ?? null,
       excerpt,
       publishedAt: itemPublishedAt(item),
-      pillarScores: scorePillars(source.pillarSlugs, title, excerpt),
+      pillarScores: scorePillars(source.pillarSlugs, title, excerpt, options),
     });
   }
 

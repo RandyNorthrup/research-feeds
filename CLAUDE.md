@@ -9,7 +9,7 @@ In The Know is a personal home-desktop Docker curation dashboard. It pulls publi
 
 Current stack: Next.js 16, React 19, TypeScript 6 strict mode, Node 24, SQLite, Docker, Vitest, Playwright, and Lighthouse.
 
-Current app: public-feed ingestion, dashboard, source health, source quality, feedback, favorites, mute rules, OPML import/export, feed discovery, source suggestions, Docker worker, optional OpenAI curation, AI evals, prompt tools, similarity, draft export, backup, restore verification, metrics, and nonce CSP.
+Current app: public-feed ingestion, dashboard, source health, source quality, feedback, favorites, mute rules, OPML import/export, feed discovery, source suggestions, Docker worker, optional OpenAI pillar classification and article TLDR summaries, backup, restore verification, metrics, and nonce CSP.
 
 ## Communication
 

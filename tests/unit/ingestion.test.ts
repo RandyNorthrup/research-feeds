@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { canonicalizeUrl, excerptFrom, scorePillars } from '@/lib/ingestion/normalize';
 import { SourceUrlValidationError, validatePublicFeedUrl } from '@/lib/sources/validation';
 
+const SOURCE_PILLAR_SCORE = 100;
+
 describe('feed URL validation', () => {
   it('accepts public https feed URLs', () => {
     expect(validatePublicFeedUrl('https://www.reddit.com/r/programming/.rss').hostname).toBe(
@@ -31,14 +33,25 @@ describe('item normalization', () => {
     expect(excerptFrom('<p>Hello <strong>world</strong></p>')).toBe('Hello world');
   });
 
-  it('scores matching pillars from keywords and source defaults', () => {
+  it('uses source pillars without keyword expansion by default', () => {
     const scores = scorePillars(
       ['software-engineering'],
       'New TypeScript framework',
       'Architecture and code quality notes',
     );
 
-    expect(scores[0]?.pillarSlug).toBe('software-engineering');
-    expect(scores[0]?.score).toBeGreaterThan(1);
+    expect(scores).toEqual([{ pillarSlug: 'software-engineering', score: SOURCE_PILLAR_SCORE }]);
+  });
+
+  it('can add keyword fallback pillars when the setting is enabled', () => {
+    const scores = scorePillars(
+      ['software-engineering'],
+      'New TypeScript framework',
+      'Architecture and code quality notes',
+      { keywordFallbackEnabled: true },
+    );
+
+    expect(scores.map((score) => score.pillarSlug)).toContain('software-engineering');
+    expect(scores.map((score) => score.pillarSlug)).toContain('web-development');
   });
 });

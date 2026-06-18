@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { appRedirectUrl } from '@/lib/http/redirect';
+import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 import { createSourceSuggestions } from '@/lib/sources/suggestions';
 
 const REDIRECT_STATUS = 303;
@@ -34,6 +34,7 @@ export async function POST(request: Request) {
       error instanceof Error ? error.message.slice(0, 180) : 'Unknown suggestion error.',
     );
   }
+  applyReturnView(redirectUrl, formData);
 
   return NextResponse.redirect(redirectUrl, REDIRECT_STATUS);
 }

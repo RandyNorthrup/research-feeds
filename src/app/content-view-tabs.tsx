@@ -5,12 +5,14 @@ import { useEffect, useState } from 'react';
 
 import { ITEM_SAVED_EVENT } from './dashboard-client-events';
 
-type ContentView = 'feed' | 'saved';
+type ContentView = 'feed' | 'saved' | 'settings' | 'status';
 
 type ContentViewTabsProps = {
   activeView: ContentView;
   feedHref: string;
   savedHref: string;
+  settingsHref: string;
+  statusHref: string;
   savedCount: number;
 };
 
@@ -18,6 +20,8 @@ export function ContentViewTabs({
   activeView,
   feedHref,
   savedHref,
+  settingsHref,
+  statusHref,
   savedCount,
 }: ContentViewTabsProps) {
   const [savedCountDelta, setSavedCountDelta] = useState(0);
@@ -46,6 +50,20 @@ export function ContentViewTabs({
       >
         Saved For Later
         <span className="feed-tab__count">{visibleSavedCount}</span>
+      </Link>
+      <Link
+        aria-current={activeView === 'settings' ? 'page' : undefined}
+        className={activeView === 'settings' ? 'feed-tab feed-tab--active' : 'feed-tab'}
+        href={settingsHref}
+      >
+        Settings
+      </Link>
+      <Link
+        aria-current={activeView === 'status' ? 'page' : undefined}
+        className={activeView === 'status' ? 'feed-tab feed-tab--active' : 'feed-tab'}
+        href={statusHref}
+      >
+        Status
       </Link>
     </nav>
   );

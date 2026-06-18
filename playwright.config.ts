@@ -7,6 +7,8 @@ const DEFAULT_PORT = 3000;
 const WEB_SERVER_TIMEOUT_MS = 120_000;
 /** Retries only in CI, where flakiness is more tolerable than red builds. */
 const CI_RETRIES = 2;
+/** E2E tests share one SQLite runtime DB, so workers must not race state changes. */
+const E2E_WORKERS = 1;
 
 const port = Number(process.env.PORT ?? String(DEFAULT_PORT));
 const baseURL = `http://127.0.0.1:${port}`;
@@ -21,7 +23,8 @@ const webServerEnv = {
 
 export default defineConfig({
   testDir: './tests/e2e',
-  fullyParallel: true,
+  fullyParallel: false,
+  workers: E2E_WORKERS,
   forbidOnly: isCI,
   retries: isCI ? CI_RETRIES : 0,
   reporter: isCI ? 'github' : 'list',

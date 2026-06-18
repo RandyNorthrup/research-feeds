@@ -147,44 +147,19 @@ export const aiItemScores = sqliteTable('ai_item_scores', {
   updatedAt: text('updated_at').notNull(),
 });
 
-export const aiItemSummaries = sqliteTable('ai_item_summaries', {
+export const aiArticleSummaries = sqliteTable('ai_article_summaries', {
   itemId: text('item_id')
     .primaryKey()
     .references(() => items.id, { onDelete: 'cascade' }),
   runId: text('run_id')
     .notNull()
     .references(() => aiRuns.id, { onDelete: 'cascade' }),
-  summary: text('summary').notNull(),
-  keyPointsJson: text('key_points_json').notNull(),
-  contentIdeasJson: text('content_ideas_json').notNull(),
-  updatedAt: text('updated_at').notNull(),
-});
-
-export const aiClusterSummaries = sqliteTable('ai_cluster_summaries', {
-  id: text('id').primaryKey(),
-  runId: text('run_id')
-    .notNull()
-    .references(() => aiRuns.id, { onDelete: 'cascade' }),
   title: text('title').notNull(),
-  summary: text('summary').notNull(),
-  whyMatters: text('why_matters').notNull(),
-  itemIdsJson: text('item_ids_json').notNull(),
-  pillarSlugsJson: text('pillar_slugs_json').notNull(),
-  contentIdeasJson: text('content_ideas_json').notNull(),
-  updatedAt: text('updated_at').notNull(),
-});
-
-export const aiDailyBriefs = sqliteTable('ai_daily_briefs', {
-  runId: text('run_id')
-    .primaryKey()
-    .references(() => aiRuns.id, { onDelete: 'cascade' }),
-  generatedForDate: text('generated_for_date').notNull(),
-  title: text('title').notNull(),
-  summary: text('summary').notNull(),
-  highlightsJson: text('highlights_json').notNull(),
-  nextActionsJson: text('next_actions_json').notNull(),
-  contentIdeasJson: text('content_ideas_json').notNull(),
-  updatedAt: text('updated_at').notNull(),
+  tldr: text('tldr').notNull(),
+  summaryHtml: text('summary_html').notNull(),
+  referenceLinksJson: text('reference_links_json').notNull(),
+  sourceUrl: text('source_url').notNull(),
+  generatedAt: text('generated_at').notNull(),
 });
 
 export const aiUsageEvents = sqliteTable('ai_usage_events', {
@@ -206,24 +181,6 @@ export const promptVersions = sqliteTable('prompt_versions', {
   id: text('id').primaryKey(),
   purpose: text('purpose').notNull(),
   instructions: text('instructions').notNull(),
-  createdAt: text('created_at').notNull(),
-});
-
-export const promptComparisons = sqliteTable('prompt_comparisons', {
-  id: text('id').primaryKey(),
-  leftPromptVersionId: text('left_prompt_version_id').notNull(),
-  rightPromptVersionId: text('right_prompt_version_id').notNull(),
-  status: text('status', { enum: ['success', 'failed'] }).notNull(),
-  summary: text('summary').notNull(),
-  diffJson: text('diff_json').notNull(),
-  createdAt: text('created_at').notNull(),
-});
-
-export const contentExports = sqliteTable('content_exports', {
-  id: text('id').primaryKey(),
-  kind: text('kind', { enum: ['markdown_bundle'] }).notNull(),
-  title: text('title').notNull(),
-  body: text('body').notNull(),
   createdAt: text('created_at').notNull(),
 });
 
@@ -257,6 +214,12 @@ export const muteRules = sqliteTable('mute_rules', {
   updatedAt: text('updated_at').notNull(),
 });
 
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
 export const backupRuns = sqliteTable('backup_runs', {
   id: text('id').primaryKey(),
   path: text('path').notNull(),
@@ -278,26 +241,6 @@ export const restoreRuns = sqliteTable('restore_runs', {
   errorMessage: text('error_message'),
 });
 
-export const aiEvalCases = sqliteTable('ai_eval_cases', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  fixtureJson: text('fixture_json').notNull(),
-  expectedJson: text('expected_json').notNull(),
-  isEnabled: integer('is_enabled', { mode: 'boolean' }).notNull(),
-  createdAt: text('created_at').notNull(),
-  updatedAt: text('updated_at').notNull(),
-});
-
-export const aiEvalRuns = sqliteTable('ai_eval_runs', {
-  id: text('id').primaryKey(),
-  status: text('status', { enum: ['success', 'failed'] }).notNull(),
-  startedAt: text('started_at').notNull(),
-  finishedAt: text('finished_at').notNull(),
-  casesRun: integer('cases_run').notNull(),
-  casesPassed: integer('cases_passed').notNull(),
-  errorMessage: text('error_message'),
-});
-
 export const ownerFeedback = sqliteTable('owner_feedback', {
   id: text('id').primaryKey(),
   itemId: text('item_id')
@@ -315,33 +258,6 @@ export const appMetrics = sqliteTable('app_metrics', {
   dimensionsJson: text('dimensions_json').notNull(),
   recordedAt: text('recorded_at').notNull(),
 });
-
-export const itemEmbeddings = sqliteTable('item_embeddings', {
-  itemId: text('item_id')
-    .primaryKey()
-    .references(() => items.id, { onDelete: 'cascade' }),
-  model: text('model').notNull(),
-  vectorJson: text('vector_json').notNull(),
-  updatedAt: text('updated_at').notNull(),
-});
-
-export const itemSimilarities = sqliteTable(
-  'item_similarities',
-  {
-    itemId: text('item_id')
-      .notNull()
-      .references(() => items.id, { onDelete: 'cascade' }),
-    similarItemId: text('similar_item_id')
-      .notNull()
-      .references(() => items.id, { onDelete: 'cascade' }),
-    score: integer('score').notNull(),
-    reason: text('reason').notNull(),
-    updatedAt: text('updated_at').notNull(),
-  },
-  (table) => ({
-    pk: primaryKey({ columns: [table.itemId, table.similarItemId] }),
-  }),
-);
 
 export const sourceSuggestions = sqliteTable('source_suggestions', {
   id: text('id').primaryKey(),

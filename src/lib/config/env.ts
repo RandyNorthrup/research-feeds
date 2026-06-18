@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Permitted log verbosity levels, ordered least → most severe. */
+/** Permitted log verbosity levels, ordered least to most severe. */
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 /** Permitted Node runtime modes. */
 const NODE_ENVS = ['development', 'test', 'production'] as const;
@@ -18,7 +18,6 @@ const DEFAULT_BACKUP_RETENTION_DAYS = 30;
 const MIN_BACKUP_RETENTION_DAYS = 1;
 const MAX_BACKUP_RETENTION_DAYS = 3_650;
 const DEFAULT_AI_CURATION_ENABLED = false;
-const DEFAULT_AI_UI_ENABLED = false;
 const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
 const DEFAULT_AI_MAX_ITEMS_PER_RUN = 12;
 const DEFAULT_AI_DAILY_ITEM_LIMIT = 100;
@@ -71,7 +70,6 @@ const envSchema = z.object({
     .default(DEFAULT_BACKUP_RETENTION_DAYS),
   OPENAI_API_KEY: OPTIONAL_TEXT,
   AI_CURATION_ENABLED: booleanFromEnv(DEFAULT_AI_CURATION_ENABLED),
-  AI_UI_ENABLED: booleanFromEnv(DEFAULT_AI_UI_ENABLED),
   OPENAI_MODEL: z.string().trim().min(1).default(DEFAULT_OPENAI_MODEL),
   AI_MAX_ITEMS_PER_RUN: z.coerce
     .number()

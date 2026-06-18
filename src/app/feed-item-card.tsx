@@ -14,19 +14,36 @@ type FeedItemCardProps = {
     pillarSlugs: readonly string[];
     deterministicScore: number;
     aiScore: number | null;
-    aiSummary: string | null;
-    keyPoints: readonly string[];
-    contentIdeas: readonly string[];
     whyShown: string | null;
     confidence: number | null;
-    riskFlags: readonly string[];
+    articleSummary: {
+      tldr: string;
+      generatedAt: string;
+    } | null;
   };
+  canSummarize: boolean;
   selectedPillarParam: string;
 };
 
-export function FeedItemCard({ item, selectedPillarParam }: FeedItemCardProps) {
+type SummaryResponse = {
+  summary?: {
+    tldr: string;
+    generatedAt: string;
+    exportUrl: string;
+  };
+  error?: string;
+};
+
+function summaryExportUrl(itemId: string): string {
+  return `/api/ai/summarize/export?itemId=${encodeURIComponent(itemId)}`;
+}
+
+export function FeedItemCard({ canSummarize, item, selectedPillarParam }: FeedItemCardProps) {
   const [isHidden, setIsHidden] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSummarizing, setIsSummarizing] = useState(false);
+  const [summary, setSummary] = useState(item.articleSummary);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
 
   async function saveForLater(form: HTMLFormElement) {
     setIsSaving(true);
@@ -43,6 +60,30 @@ export function FeedItemCard({ item, selectedPillarParam }: FeedItemCardProps) {
 
     setIsHidden(true);
     window.dispatchEvent(new Event(ITEM_SAVED_EVENT));
+  }
+
+  async function summarizeArticle() {
+    setIsSummarizing(true);
+    setSummaryError(null);
+    const formData = new FormData();
+    formData.set('itemId', item.id);
+    const response = await fetch('/api/ai/summarize', {
+      method: 'POST',
+      body: formData,
+      headers: { accept: 'application/json' },
+    });
+    const body = (await response.json()) as SummaryResponse;
+    setIsSummarizing(false);
+
+    if (!response.ok || body.summary === undefined) {
+      setSummaryError(body.error ?? 'Article summary failed.');
+      return;
+    }
+
+    setSummary({
+      tldr: body.summary.tldr,
+      generatedAt: body.summary.generatedAt,
+    });
   }
 
   if (isHidden) {
@@ -62,24 +103,21 @@ export function FeedItemCard({ item, selectedPillarParam }: FeedItemCardProps) {
           {item.title}
         </a>
       </h3>
-      <p>{item.aiSummary ?? item.excerpt}</p>
+      <p>{item.excerpt}</p>
       {item.whyShown === null ? null : <p className="why">Why shown: {item.whyShown}</p>}
-      {item.keyPoints.length === 0 ? null : (
-        <ul className="compact-list" aria-label="AI key points">
-          {item.keyPoints.map((point) => (
-            <li key={point}>{point}</li>
-          ))}
-        </ul>
-      )}
-      {item.contentIdeas.length === 0 ? null : (
-        <div className="idea-box">
-          <strong>Content ideas</strong>
-          <ul className="compact-list">
-            {item.contentIdeas.map((idea) => (
-              <li key={idea}>{idea}</li>
-            ))}
-          </ul>
+      {summary === null ? null : (
+        <div className="summary-box" aria-label="AI summary">
+          <strong>TLDR</strong>
+          <p>{summary.tldr}</p>
+          <a href={summaryExportUrl(item.id)} rel="noreferrer" target="_blank">
+            Export HTML
+          </a>
         </div>
+      )}
+      {summaryError === null ? null : (
+        <p className="summary-error" role="alert">
+          {summaryError}
+        </p>
       )}
       <p className="item-card__tags">
         {item.pillarSlugs.slice(0, 4).map((slug) => (
@@ -90,11 +128,6 @@ export function FeedItemCard({ item, selectedPillarParam }: FeedItemCardProps) {
         {item.confidence === null ? null : (
           <span className="keyword">confidence {item.confidence}</span>
         )}
-        {item.riskFlags.slice(0, 2).map((flag) => (
-          <span key={`risk-${flag}`} className="keyword keyword--warning">
-            risk: {flag}
-          </span>
-        ))}
       </p>
       <div className="feedback-row">
         <form
@@ -113,6 +146,18 @@ export function FeedItemCard({ item, selectedPillarParam }: FeedItemCardProps) {
             {isSaving ? 'Saving' : 'Save'}
           </button>
         </form>
+        {canSummarize ? (
+          <button
+            className="text-button"
+            disabled={isSummarizing}
+            onClick={() => {
+              void summarizeArticle();
+            }}
+            type="button"
+          >
+            {isSummarizing ? 'Summarizing' : 'AI summary'}
+          </button>
+        ) : null}
         <form action="/api/feedback" method="post">
           <input type="hidden" name="itemId" value={item.id} />
           <input type="hidden" name="action" value="hide" />

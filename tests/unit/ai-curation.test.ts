@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateCuratedResponseForEval } from '@/lib/ai/curation';
+import { validateCuratedResponse } from '@/lib/ai/curation';
 
 const VALID_RESPONSE = {
   items: [
@@ -13,37 +13,38 @@ const VALID_RESPONSE = {
       confidence: 82,
       pillar_slugs: ['artificial-intelligence'],
       why_shown: 'Matches the selected AI pillar.',
-      summary: 'A concise source-backed summary.',
-      key_points: ['Useful signal'],
-      risk_flags: [],
-      content_ideas: ['Write a private note.'],
     },
   ],
-  clusters: [
-    {
-      title: 'AI updates',
-      summary: 'Related AI signals.',
-      why_matters: 'It may affect tooling choices.',
-      item_ids: ['item-1'],
-      pillar_slugs: ['artificial-intelligence'],
-      content_ideas: [],
-    },
-  ],
-  daily_brief: {
-    title: 'Brief',
-    summary: 'One useful AI update.',
-    highlights: ['AI signal found.'],
-    next_actions: [],
-    content_ideas: [],
-  },
 };
 
 describe('AI curation schema', () => {
   it('accepts schema-valid curation responses', () => {
-    expect(validateCuratedResponseForEval(VALID_RESPONSE).items[0]?.item_id).toBe('item-1');
+    expect(validateCuratedResponse(VALID_RESPONSE).items[0]?.item_id).toBe('item-1');
   });
 
-  it('rejects curation responses missing required sections', () => {
-    expect(() => validateCuratedResponseForEval({ items: [] })).toThrow();
+  it('rejects non-classification fields', () => {
+    expect(() =>
+      validateCuratedResponse({
+        items: [
+          {
+            ...VALID_RESPONSE.items[0],
+            summary: 'No summary field belongs in pillar classification.',
+          },
+        ],
+      }),
+    ).toThrow();
+  });
+
+  it('rejects unknown pillar slugs', () => {
+    expect(() =>
+      validateCuratedResponse({
+        items: [
+          {
+            ...VALID_RESPONSE.items[0],
+            pillar_slugs: ['unknown-pillar'],
+          },
+        ],
+      }),
+    ).toThrow();
   });
 });
