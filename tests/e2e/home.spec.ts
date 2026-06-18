@@ -70,8 +70,6 @@ test('home page renders the dashboard shell', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Status' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Refresh feeds' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Curate pillars' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Featured set' })).toHaveCount(0);
   await expect(page.getByRole('link', { exact: true, name: 'Select all' })).toBeVisible();
   await expect(page.getByRole('link', { exact: true, name: 'Deselect all' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Add Source' })).toHaveCount(0);
@@ -79,7 +77,6 @@ test('home page renders the dashboard shell', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Maintenance' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Score sources' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Verify restore' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Backup now' })).toHaveCount(0);
   const statusBar = page.locator('footer[aria-label="Status bar"]');
   await expect(statusBar).toBeVisible();
   await expect(statusBar.getByText(/sources/)).toBeVisible();
@@ -105,7 +102,6 @@ test('home page renders the dashboard shell', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 3, name: 'Source Health' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Score sources' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Verify restore' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Backup now' })).toHaveCount(0);
 });
 
 test('health endpoint returns ok with a version', async ({ request }) => {

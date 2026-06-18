@@ -54,6 +54,9 @@ All notable applied changes are documented here.
   unverified key.
 - AI curation routes require a successful OpenAI key test before making provider
   requests.
+- Runtime cleanup keeps key-tested curation as the only AI switch, removes stale
+  test/runtime wiring, and keeps existing SQLite databases compatible with the
+  current migration names.
 - The app accent color is `#0e72b5`.
 - `npm run quality` includes the integration suite.
 - `npm run quality:ci` includes audit, Playwright e2e, and Lighthouse.

@@ -14,7 +14,7 @@ coverage/
 playwright-report/
 test-results/
 
-# Local data (SQLite volume — introduced in Milestone 2)
+# Local data and SQLite runtime files
 data/
 backups/
 *.sqlite

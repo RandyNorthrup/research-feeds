@@ -53,7 +53,6 @@ const server = spawn(process.execPath, ['scripts/serve-standalone.mjs'], {
     PORT: String(PORT),
     DATABASE_PATH: path.join(databaseDir, 'in-the-know.db'),
     BACKUP_DIR: path.join(databaseDir, 'backups'),
-    AI_CURATION_ENABLED: 'false',
   },
   stdio: 'inherit',
 });

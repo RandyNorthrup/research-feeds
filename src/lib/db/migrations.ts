@@ -3,7 +3,50 @@ import { getSqlite } from '@/lib/db/client';
 type Migration = {
   id: string;
   sql: string;
+  schemaAlreadyApplied?: (sqlite: ReturnType<typeof getSqlite>) => boolean;
 };
+
+const IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function quotedIdentifier(identifier: string): string {
+  if (!IDENTIFIER_PATTERN.test(identifier)) {
+    throw new Error(`Invalid SQLite identifier: ${identifier}`);
+  }
+
+  return `"${identifier}"`;
+}
+
+function rowName(value: unknown): string | null {
+  if (value === null || typeof value !== 'object' || !('name' in value)) {
+    return null;
+  }
+
+  const name = (value as { name: unknown }).name;
+  return typeof name === 'string' ? name : null;
+}
+
+function tableExists(sqlite: ReturnType<typeof getSqlite>, tableName: string): boolean {
+  return (
+    sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
+      .get(tableName) !== undefined
+  );
+}
+
+function columnExists(
+  sqlite: ReturnType<typeof getSqlite>,
+  tableName: string,
+  columnName: string,
+): boolean {
+  return sqlite
+    .prepare(`PRAGMA table_info(${quotedIdentifier(tableName)})`)
+    .all()
+    .some((row) => rowName(row) === columnName);
+}
+
+function recordMigration(sqlite: ReturnType<typeof getSqlite>, migrationId: string, now: string) {
+  sqlite.prepare('INSERT INTO migrations (id, applied_at) VALUES (?, ?)').run(migrationId, now);
+}
 
 const MIGRATIONS: readonly Migration[] = [
   {
@@ -137,7 +180,11 @@ const MIGRATIONS: readonly Migration[] = [
     `,
   },
   {
-    id: '003_management_reliability_eval',
+    id: '003_management_reliability',
+    schemaAlreadyApplied: (sqlite) =>
+      columnExists(sqlite, 'sources', 'is_user_managed') &&
+      tableExists(sqlite, 'favorite_lists') &&
+      tableExists(sqlite, 'backup_runs'),
     sql: `
       ALTER TABLE sources ADD COLUMN is_user_managed INTEGER NOT NULL DEFAULT 0 CHECK (is_user_managed IN (0, 1));
       ALTER TABLE sources ADD COLUMN cooldown_until TEXT;
@@ -290,11 +337,14 @@ export function runMigrations(): void {
       continue;
     }
 
+    if (migration.schemaAlreadyApplied?.(sqlite) === true) {
+      recordMigration(sqlite, migration.id, now);
+      continue;
+    }
+
     sqlite.transaction(() => {
       sqlite.exec(migration.sql);
-      sqlite
-        .prepare('INSERT INTO migrations (id, applied_at) VALUES (?, ?)')
-        .run(migration.id, now);
+      recordMigration(sqlite, migration.id, now);
     })();
   }
 }
