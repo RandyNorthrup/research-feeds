@@ -50,6 +50,7 @@ All notable applied changes are documented here.
 - Pillar filters use left-aligned checkboxes and collapsible categories.
 - Feed status chips live in a pinned footer status bar.
 - Settings and operational status live in their own tabs.
+- Refresh feeds lives in the Curated Feed header on the right side.
 - Curate and summary controls use tested-key state instead of showing for an
   unverified key.
 - AI curation routes require a successful OpenAI key test before making provider
@@ -60,6 +61,7 @@ All notable applied changes are documented here.
 - The app accent color is `#0e72b5`.
 - `npm run quality` includes the integration suite.
 - `npm run quality:ci` includes audit, Playwright e2e, and Lighthouse.
+- Playwright e2e uses an isolated production server on port `3100` by default.
 
 ### Verified
 

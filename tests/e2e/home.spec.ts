@@ -69,7 +69,8 @@ test('home page renders the dashboard shell', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Saved For Later/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Status' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Refresh feeds' })).toBeVisible();
+  const feedHeader = page.getByRole('region', { name: 'Curated Feed' }).locator('.feed-header');
+  await expect(feedHeader.getByRole('button', { name: 'Refresh feeds' })).toBeVisible();
   await expect(page.getByRole('link', { exact: true, name: 'Select all' })).toBeVisible();
   await expect(page.getByRole('link', { exact: true, name: 'Deselect all' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Add Source' })).toHaveCount(0);

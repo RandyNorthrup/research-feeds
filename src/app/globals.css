@@ -102,7 +102,6 @@ textarea {
   max-width: 72ch;
 }
 
-.toolbar,
 .item-card__header,
 .item-card__tags,
 .feedback-row {
@@ -140,10 +139,6 @@ textarea {
   border-left: 4px solid var(--color-accent);
   border-radius: var(--radius);
   background: var(--color-surface);
-}
-
-.toolbar {
-  margin-bottom: 1rem;
 }
 
 .button,
@@ -360,6 +355,27 @@ textarea {
 
 .feed {
   min-width: 0;
+}
+
+.feed-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.feed-header h2 {
+  margin: 0;
+}
+
+.feed-header__action {
+  margin-left: auto;
+}
+
+.feed-header__action .button {
+  white-space: nowrap;
 }
 
 .feed-tabs {

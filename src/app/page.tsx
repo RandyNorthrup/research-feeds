@@ -231,17 +231,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
       {message === null ? null : <p className="notice">{message}</p>}
 
-      {selectedView === FEED_VIEW ? (
-        <section className="toolbar" aria-label="Feed actions">
-          <form action="/api/ingest" method="post">
-            <input type="hidden" name="pillars" value={selectedPillarParam} />
-            <button className="button" type="submit">
-              Refresh feeds
-            </button>
-          </form>
-        </section>
-      ) : null}
-
       <section className="dashboard-grid" aria-label="Dashboard">
         <aside className="panel panel--filters">
           <h2>Pillars</h2>
@@ -321,7 +310,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             settingsHref={contentViewHref(SETTINGS_VIEW, selectedPillars)}
             statusHref={contentViewHref(STATUS_VIEW, selectedPillars)}
           />
-          <h2>{viewTitle(selectedView)}</h2>
+          <div className="feed-header">
+            <h2>{viewTitle(selectedView)}</h2>
+            {selectedView === FEED_VIEW ? (
+              <form className="feed-header__action" action="/api/ingest" method="post">
+                <input type="hidden" name="pillars" value={selectedPillarParam} />
+                <button className="button" type="submit">
+                  Refresh feeds
+                </button>
+              </form>
+            ) : null}
+          </div>
           {selectedView === FEED_VIEW ? (
             <>
               {dashboard.latestRun === null ? (
