@@ -24,15 +24,25 @@ export function ContentViewTabs({
   statusHref,
   savedCount,
 }: ContentViewTabsProps) {
-  const [savedCountDelta, setSavedCountDelta] = useState(0);
+  const [optimisticSavedCount, setOptimisticSavedCount] = useState({
+    baseCount: savedCount,
+    delta: 0,
+  });
 
   useEffect(() => {
-    const handleItemSaved = () => setSavedCountDelta((currentCount) => currentCount + 1);
+    const handleItemSaved = () =>
+      setOptimisticSavedCount((currentCount) => ({
+        baseCount: savedCount,
+        delta: currentCount.baseCount === savedCount ? currentCount.delta + 1 : 1,
+      }));
     window.addEventListener(ITEM_SAVED_EVENT, handleItemSaved);
     return () => window.removeEventListener(ITEM_SAVED_EVENT, handleItemSaved);
-  }, []);
+  }, [savedCount]);
 
-  const visibleSavedCount = savedCount + savedCountDelta;
+  const visibleSavedCount =
+    optimisticSavedCount.baseCount === savedCount
+      ? savedCount + optimisticSavedCount.delta
+      : savedCount;
 
   return (
     <nav className="feed-tabs" aria-label="Content views">

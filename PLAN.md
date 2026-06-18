@@ -39,8 +39,8 @@ classification/ranking plus on-demand article TLDR summaries.
 The Docker container runs two supervised Node processes:
 
 - `web`: standalone Next.js server for the dashboard and API routes.
-- `worker`: cron worker that runs scheduled ingestion and optional OpenAI pillar
-  classification.
+- `worker`: cron worker that runs scheduled ingestion; the ingest route also
+  runs OpenAI pillar classification when a key has a successful test.
 
 Both processes share the same SQLite file on the mounted data volume. SQLite uses
 WAL mode and a `busy_timeout`, giving the app stable local reads and writes
@@ -78,6 +78,7 @@ tests                    unit, integration, e2e, live e2e
 - Item dedupe by canonical URL, excerpt cleanup, source-pillar assignment,
   optional keyword fallback, item retention pruning, and deterministic ranking.
 - Dashboard pillar filters with collapsible categories and checkbox controls.
+- Pillar selection includes Select all and Deselect all controls.
 - Manual refresh, save/hide/more/less feedback, named favorite pillar lists,
   mute rules, Saved For Later tab, save-in-place without feed navigation, and
   saved-item exclusion from the main feed.
@@ -89,6 +90,10 @@ tests                    unit, integration, e2e, live e2e
   validation, valid pillar enums, AI score, confidence, "why shown", prompt
   records, token usage, estimated cost, daily caps, request timeout, and
   retry/backoff.
+- OpenAI classification runs automatically after manual refresh and scheduled
+  ingestion when the OpenAI key has a successful test recorded. Without a tested
+  key, the feed uses deterministic source-pillar ranking plus the optional
+  keyword fallback.
 - On-demand AI article summaries with source article fetching, TLDR output,
   stored summary state, and HTML export with reference links. Summary buttons are
   shown only when an OpenAI key is configured and has a successful connection
@@ -131,7 +136,6 @@ All environment input is validated with Zod at startup.
 | `RETENTION_DAYS` | `30` | Item retention window |
 | `BACKUP_DIR` | `./backups` | SQLite backup directory |
 | `BACKUP_RETENTION_DAYS` | `30` | Backup retention window |
-| `AI_CURATION_ENABLED` | `false` | Scheduled worker curation switch after successful OpenAI key test |
 | `OPENAI_API_KEY` | unset | Optional key; Settings can store a local key |
 | `OPENAI_MODEL` | `gpt-5.4-mini` | OpenAI model used for curation and summaries |
 | `AI_MAX_ITEMS_PER_RUN` | `12` | Candidate item cap per AI run |
@@ -162,11 +166,12 @@ Latest certification on 2026-06-18:
 - `npm run quality:ci`: passed.
 - `npm run test:e2e:live` with `LIVE_E2E=true` and `OPENAI_API_KEY`: 2 live
   OpenAI tests passed.
-- Unit suite: 8 files, 28 tests passed inside `quality:ci`.
+- Unit suite: 8 files, 30 tests passed inside `quality:ci`.
 - Integration suite: 1 file, 7 tests passed inside `quality:ci`.
-- Production e2e suite: 10 tests passed, 2 live tests skipped by default inside
+- Production e2e suite: 11 tests passed, 2 live tests skipped by default inside
   `quality:ci`.
 - Lighthouse: Performance 99, Accessibility 100, Best-Practices 100.
+- Docker Compose build/start/health: passed on `127.0.0.1:3000`.
 
 Docker verification target:
 
@@ -238,8 +243,9 @@ Completed implementation:
 Certification:
 
 - E2E coverage validates dashboard render, tabs, settings, status, source
-  creation, pillar filtering, save-for-later behavior, feedback controls, CSP,
-  and desktop/mobile overflow screenshots.
+  creation, pillar filtering, select all/deselect all, save-for-later behavior,
+  feedback controls, CSP, footer clearance, and desktop/mobile overflow
+  screenshots.
 - Nonce-based CSP is active through `src/proxy.ts`.
 
 ### Milestone 4 - AI Pillar Curation And Article Summaries - DONE
@@ -255,8 +261,8 @@ Completed implementation:
   displays stored key material.
 - OpenAI key connection testing; AI summary buttons stay hidden until a
   configured key has a successful test.
-- Manual `/api/ai/curate` route and scheduled worker curation when
-  `AI_CURATION_ENABLED=true`; curation requires a successful OpenAI key test.
+- `/api/ai/curate` route plus automatic post-ingestion curation; provider
+  requests require a successful OpenAI key test.
 - Manual `/api/ai/summarize` route for item-level article TLDR generation and
   `/api/ai/summarize/export` for HTML export with references.
 - Provider retry/backoff, daily item cap, request timeout, and token/cost ledger.
@@ -265,7 +271,8 @@ Certification:
 
 - Unit coverage validates accepted classification payloads, rejects non-
   classification fields, and rejects unknown pillar slugs.
-- Unit coverage validates summary HTML export escaping and reference inclusion.
+- Unit coverage validates summary HTML export escaping, reference inclusion, and
+  filename generation.
 - Live OpenAI e2e validates curation plus article summary/export when
   `LIVE_E2E=true` and `OPENAI_API_KEY` are present.
 
@@ -311,9 +318,8 @@ Certification:
 - No login or registration flow exists.
 - Secrets live in ignored local env files or the local SQLite settings table.
   `.env.example` documents variable names without values.
-- OpenAI curation is off by default and requires a key from Settings or
-  `OPENAI_API_KEY` with a successful key test; item summary buttons also require
-  a successful key test.
+- OpenAI curation and item summary buttons require a key from Settings or
+  `OPENAI_API_KEY` with a successful key test.
 - AI runs enforce named caps for items/run, daily items, request timeout,
   retry/backoff, token usage, and estimated cost.
 - Public feed URLs are validated and fetched with named timeouts.

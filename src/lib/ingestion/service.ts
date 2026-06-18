@@ -88,8 +88,12 @@ function getEnabledSources(pillarSlugs?: readonly string[]): readonly FeedSource
     .all();
 
   const mappedSources = mapSources(sourceRows, pillarRows);
-  if (pillarSlugs === undefined || pillarSlugs.length === 0) {
+  if (pillarSlugs === undefined) {
     return mappedSources;
+  }
+
+  if (pillarSlugs.length === 0) {
+    return [];
   }
 
   const requested = new Set(pillarSlugs);

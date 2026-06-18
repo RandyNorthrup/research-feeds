@@ -478,7 +478,7 @@ function persistCuratedResponse(
   return persistCuratedItems(runId, validItems);
 }
 
-export async function runAiCuration(options: { force?: boolean } = {}): Promise<AiCurationSummary> {
+export async function runAiCuration(): Promise<AiCurationSummary> {
   const env = getEnv();
   const runId = crypto.randomUUID();
   const model = env.OPENAI_MODEL;
@@ -491,19 +491,16 @@ export async function runAiCuration(options: { force?: boolean } = {}): Promise<
   const candidateLimit = Math.min(env.AI_MAX_ITEMS_PER_RUN, dailyItemsRemaining);
   const candidates = candidateLimit === EMPTY_COUNT ? [] : getCandidateItems(candidateLimit);
   const openai = getOpenAiClient();
-  const enabled = env.AI_CURATION_ENABLED || options.force === true;
   const keyReady = getAppSettings().openAiApiKeyReady;
 
-  if (!enabled || !keyReady || openai === null || candidates.length === 0) {
+  if (!keyReady || openai === null || candidates.length === 0) {
     insertRun(runId, model, candidates.length);
     const reason =
       dailyItemsRemaining === EMPTY_COUNT
         ? 'AI daily item limit reached.'
         : candidates.length === 0
           ? 'No candidate items available for AI curation.'
-          : !keyReady || openai === null
-            ? OPENAI_KEY_NOT_READY_MESSAGE
-            : 'AI curation is disabled.';
+          : OPENAI_KEY_NOT_READY_MESSAGE;
     finishRun(runId, 'skipped', EMPTY_COUNT, reason);
     recordMetric('ai.curation_skipped', 1, 'runs', { reason });
     return {

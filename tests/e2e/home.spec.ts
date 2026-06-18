@@ -70,6 +70,10 @@ test('home page renders the dashboard shell', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Status' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Refresh feeds' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Curate pillars' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Featured set' })).toHaveCount(0);
+  await expect(page.getByRole('link', { exact: true, name: 'Select all' })).toBeVisible();
+  await expect(page.getByRole('link', { exact: true, name: 'Deselect all' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Add Source' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Mute Rules' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Maintenance' })).toHaveCount(0);
@@ -148,6 +152,19 @@ test('pillar checkboxes update the selected feed scope', async ({ page }) => {
   await expect(page.getByText('Showing 9 pillars')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Cloud Computing' })).toBeChecked();
 
+  await page.getByRole('link', { exact: true, name: 'Select all' }).click();
+  await expect(page.getByText('Showing 71 pillars')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Cloud Computing' })).toBeChecked();
+
+  await page.getByRole('link', { exact: true, name: 'Deselect all' }).click();
+  await expect(page).toHaveURL(/pillars=none/);
+  await expect(page.getByText('Showing 0 pillars')).toBeVisible();
+  await technologySummary.click();
+  await expect(page.getByRole('checkbox', { name: 'Artificial Intelligence' })).not.toBeChecked();
+
+  await page.goto('/');
+  await expect(page.getByRole('checkbox', { name: 'Artificial Intelligence' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Cloud Computing' }).check();
   await page.getByRole('checkbox', { name: 'Artificial Intelligence' }).uncheck();
   await expect
     .poll(() => new URL(page.url()).searchParams.get('pillars') ?? '')
@@ -168,6 +185,7 @@ test('save moves fixture items without leaving the feed', async ({ page }) => {
   await card.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL(feedUrl);
   await expect(page.locator('article').filter({ hasText: fixture.title })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Saved For Later\s+1/ })).toBeVisible();
 
   await page.getByRole('link', { name: /Saved For Later/ }).click();
   await expect(page).toHaveURL(/view=saved/);
@@ -177,6 +195,7 @@ test('save moves fixture items without leaving the feed', async ({ page }) => {
   await card.getByRole('button', { name: 'Unsave' }).click();
   await expect(page).toHaveURL(/feedback=unsave/);
   await expect(page.locator('article').filter({ hasText: fixture.title })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Saved For Later\s+0/ })).toBeVisible();
 
   await page.getByRole('link', { name: /Curated Feed/ }).click();
   await expect(page.locator('article').filter({ hasText: fixture.title }).first()).toBeVisible();
@@ -221,6 +240,24 @@ test('AI summary button is visible after the API key test succeeds', async ({ pa
   await expect(card.getByRole('button', { name: 'AI summary' })).toBeVisible();
 });
 
+test('saved articles keep the AI summary action after the API key test succeeds', async ({
+  page,
+}) => {
+  expect(saveOpenAiApiKey('sk-test-valid-local-key-123456').status).toBe('success');
+  expect(recordOpenAiApiKeyTestResult('success', null).status).toBe('success');
+  const fixture = seedFeedbackFixture();
+  await page.goto(`/?pillars=${FIXTURE_PILLAR}`);
+
+  const feedCard = page.locator('article').filter({ hasText: fixture.title }).first();
+  await expect(feedCard).toBeVisible();
+  await feedCard.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('link', { name: /Saved For Later/ }).click();
+
+  const savedCard = page.locator('article').filter({ hasText: fixture.title }).first();
+  await expect(savedCard).toBeVisible();
+  await expect(savedCard.getByRole('button', { name: 'AI summary' })).toBeVisible();
+});
+
 test('security headers include a nonce-based content security policy', async ({ request }) => {
   const response = await request.get('/');
   const csp = response.headers()['content-security-policy'];
@@ -242,6 +279,17 @@ test('dashboard has no horizontal overflow on desktop or mobile', async ({ page 
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(hasOverflow).toBe(false);
+    const footerOverlap = await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      const lastCard = document.querySelector('.item-card:last-of-type');
+      const footer = document.querySelector('footer[aria-label="Status bar"]');
+      if (lastCard === null || footer === null) {
+        return false;
+      }
+
+      return lastCard.getBoundingClientRect().bottom > footer.getBoundingClientRect().top;
+    });
+    expect(footerOverlap).toBe(false);
     await page.screenshot({
       path: `test-results/dashboard-${viewport.width}.png`,
       fullPage: true,

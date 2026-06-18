@@ -18,11 +18,11 @@ type PillarFilterListProps = {
   selectedPillars: readonly string[];
 };
 
+const EMPTY_PILLARS_PARAM = 'none';
+
 function hrefForPillars(nextPillars: readonly string[], activeView: ContentView): string {
   const params = new URLSearchParams();
-  if (nextPillars.length > 0) {
-    params.set('pillars', nextPillars.join(','));
-  }
+  params.set('pillars', nextPillars.length === 0 ? EMPTY_PILLARS_PARAM : nextPillars.join(','));
   if (activeView !== 'feed') {
     params.set('view', activeView);
   }
@@ -48,9 +48,15 @@ function nextPillarSelection(
 
 function selectedPillarsFromLocation(fallback: readonly string[]): readonly string[] {
   const rawPillars = new URLSearchParams(window.location.search).get('pillars');
-  return rawPillars === null || rawPillars.length === 0
-    ? fallback
-    : rawPillars.split(',').filter((slug) => slug.length > 0);
+  if (rawPillars === null) {
+    return fallback;
+  }
+
+  if (rawPillars === EMPTY_PILLARS_PARAM || rawPillars.length === 0) {
+    return [];
+  }
+
+  return rawPillars.split(',').filter((slug) => slug.length > 0);
 }
 
 export function PillarFilterList({ activeView, groups, selectedPillars }: PillarFilterListProps) {

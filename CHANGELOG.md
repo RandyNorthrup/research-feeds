@@ -17,6 +17,7 @@ All notable applied changes are documented here.
 - Dynamic personal dashboard with collapsible checkbox pillar filters, manual
   refresh, source health, deterministic ranking, save/hide/more/less feedback,
   favorite pillar lists, mute rules, Saved For Later, Settings, and Status tabs.
+- Select all and Deselect all pillar controls.
 - Save-in-place behavior that moves articles to Saved For Later without leaving
   the feed and keeps saved articles out of the main feed.
 - Settings controls for OpenAI API key entry, stored-key clearing, and optional
@@ -27,7 +28,7 @@ All notable applied changes are documented here.
 - OpenAI API key connection testing; item-level AI summary buttons appear only
   after a configured key has a successful test.
 - On-demand article TLDR summaries with fetched article text, stored summary
-  state, and HTML export including reference links.
+  state, cached summary reuse, and HTML export including reference links.
 - Maintenance tooling: SQLite backup creation, backup retention pruning, backup
   history, restore verification, offline restore script, database
   optimize/VACUUM route, runtime metrics, and a dedicated Docker backup volume.
@@ -42,8 +43,8 @@ All notable applied changes are documented here.
 ### Changed
 
 - Docker Compose binds the dashboard to `127.0.0.1:3000`.
-- The scheduled worker runs OpenAI pillar classification after feed ingestion
-  when `AI_CURATION_ENABLED=true`.
+- OpenAI pillar classification runs automatically after feed refresh and
+  scheduled ingestion when the OpenAI key has a successful test.
 - Form/API redirects use the request host and preserve the active tab where
   relevant.
 - Pillar filters use left-aligned checkboxes and collapsible categories.
@@ -51,8 +52,8 @@ All notable applied changes are documented here.
 - Settings and operational status live in their own tabs.
 - Curate and summary controls use tested-key state instead of showing for an
   unverified key.
-- AI curation routes and scheduled worker curation require a successful OpenAI
-  key test before making provider requests.
+- AI curation routes require a successful OpenAI key test before making provider
+  requests.
 - The app accent color is `#0e72b5`.
 - `npm run quality` includes the integration suite.
 - `npm run quality:ci` includes audit, Playwright e2e, and Lighthouse.
@@ -60,7 +61,7 @@ All notable applied changes are documented here.
 ### Verified
 
 - `npm run typecheck` passed on 2026-06-18.
-- `npm run test:unit` passed on 2026-06-18: 8 files, 28 tests.
+- `npm run test:unit` passed on 2026-06-18: 8 files, 30 tests.
 - `npm run test:integration` passed on 2026-06-18: 1 file, 7 tests.
 - `npm run quality:ci` passed on 2026-06-18: format, lint, typecheck,
   deadcode, unit, integration, build, high-severity audit, production e2e, and

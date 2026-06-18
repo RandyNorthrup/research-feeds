@@ -25,19 +25,25 @@ function formText(formData: FormData, name: string): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
+function formBoolean(formData: FormData, name: string): boolean {
+  return formData.getAll(name).includes('true');
+}
+
 export async function POST(request: Request) {
   const formData = await request.formData();
   const wantsJson = request.headers.get('accept')?.includes('application/json') ?? false;
   const itemId = formText(formData, 'itemId');
+  const force = formBoolean(formData, 'force');
 
   if (itemId === null) {
     return NextResponse.json({ error: 'Missing itemId.' }, { status: 400 });
   }
 
   try {
-    const summary = await generateArticleSummary(itemId);
+    const summary = force ? null : getArticleSummary(itemId);
+    const generatedSummary = summary ?? (await generateArticleSummary(itemId));
     if (wantsJson) {
-      return NextResponse.json({ summary: summaryPayload(summary) });
+      return NextResponse.json({ summary: summaryPayload(generatedSummary) });
     }
 
     const redirectUrl = appRedirectUrl(request);

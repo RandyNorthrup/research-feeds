@@ -11,6 +11,7 @@
   --radius: 8px;
   --gap: 1rem;
   --max-width: 1380px;
+  --status-bar-space: 5.25rem;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -38,6 +39,7 @@ html,
 body {
   margin: 0;
   padding: 0;
+  scroll-padding-bottom: var(--status-bar-space);
 }
 
 body {
@@ -81,7 +83,7 @@ textarea {
 .page {
   max-width: var(--max-width);
   margin: 0 auto;
-  padding: 1.5rem 1.5rem 4.5rem;
+  padding: 1.5rem 1.5rem var(--status-bar-space);
 }
 
 .page__header {
@@ -312,12 +314,17 @@ textarea {
 
 .pill-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem;
   align-items: center;
   margin-bottom: 0.75rem;
   color: var(--color-muted);
   font-size: 0.82rem;
+}
+
+.pill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 
 .pill-checkbox {
@@ -600,7 +607,7 @@ textarea {
 
 @media (max-width: 780px) {
   .page {
-    padding: 1rem 1rem 4.5rem;
+    padding: 1rem 1rem var(--status-bar-space);
   }
 
   .dashboard-grid {

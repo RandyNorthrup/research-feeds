@@ -66,6 +66,10 @@ type SavedDashboardItem = {
   publishedAt: string | null;
   pillarSlugs: readonly string[];
   savedAt: string;
+  articleSummary: {
+    tldr: string;
+    generatedAt: string;
+  } | null;
 };
 
 export type DashboardData = {
@@ -208,11 +212,14 @@ function savedItems(
       publishedAt: items.publishedAt,
       pillarSlug: itemPillars.pillarSlug,
       savedAt: ownerFeedback.createdAt,
+      articleSummaryTldr: aiArticleSummaries.tldr,
+      articleSummaryGeneratedAt: aiArticleSummaries.generatedAt,
     })
     .from(ownerFeedback)
     .innerJoin(items, eq(ownerFeedback.itemId, items.id))
     .innerJoin(sources, eq(items.sourceId, sources.id))
     .leftJoin(itemPillars, eq(items.id, itemPillars.itemId))
+    .leftJoin(aiArticleSummaries, eq(items.id, aiArticleSummaries.itemId))
     .where(eq(ownerFeedback.action, SAVED_ACTION))
     .orderBy(desc(ownerFeedback.createdAt))
     .all();
@@ -235,6 +242,13 @@ function savedItems(
         publishedAt: row.publishedAt,
         pillarSlugs: row.pillarSlug === null ? [] : [row.pillarSlug],
         savedAt: row.savedAt,
+        articleSummary:
+          row.articleSummaryTldr === null || row.articleSummaryGeneratedAt === null
+            ? null
+            : {
+                tldr: row.articleSummaryTldr,
+                generatedAt: row.articleSummaryGeneratedAt,
+              },
       });
       continue;
     }
@@ -251,7 +265,7 @@ function savedItems(
 }
 
 export function getDashboardData(
-  pillarSlugs: readonly string[] = [],
+  pillarSlugs?: readonly string[],
   options: DashboardOptions = {},
 ): DashboardData {
   seedSources();
@@ -260,45 +274,48 @@ export function getDashboardData(
   const feedbackByItem = feedbackSummaries();
   const activeFavoritePillars = getActiveFavoritePillars();
   const selectedPillars =
-    pillarSlugs.length > 0
+    pillarSlugs !== undefined
       ? pillarSlugs
       : (activeFavoritePillars ?? PILLARS.slice(0, 8).map((pillar) => pillar.slug));
   const muteTerms = enabledMuteTerms();
 
-  const itemRows = db
-    .select({
-      id: items.id,
-      title: items.title,
-      url: items.url,
-      sourceName: sources.name,
-      excerpt: items.excerpt,
-      publishedAt: items.publishedAt,
-      pillarSlug: itemPillars.pillarSlug,
-      pillarScore: itemPillars.score,
-      aiScore: aiItemScores.finalScore,
-      whyShown: aiItemScores.whyShown,
-      confidence: aiItemScores.confidence,
-      articleSummaryTldr: aiArticleSummaries.tldr,
-      articleSummaryGeneratedAt: aiArticleSummaries.generatedAt,
-    })
-    .from(items)
-    .innerJoin(sources, eq(items.sourceId, sources.id))
-    .innerJoin(itemPillars, eq(items.id, itemPillars.itemId))
-    .leftJoin(aiItemScores, eq(items.id, aiItemScores.itemId))
-    .leftJoin(aiArticleSummaries, eq(items.id, aiArticleSummaries.itemId))
-    .where(inArray(itemPillars.pillarSlug, selectedPillars))
-    .orderBy(
-      includeAiFeatures
-        ? desc(sql`COALESCE(${aiItemScores.finalScore}, ${itemPillars.score})`)
-        : desc(itemPillars.score),
-    )
-    .limit(DEFAULT_ITEM_LIMIT * QUERY_ROW_MULTIPLIER)
-    .all()
-    .filter((row) => {
-      const feedback = feedbackByItem.get(row.id);
-      return feedback?.isHidden !== true && feedback?.isSaved !== true;
-    })
-    .filter((row) => !mutedByTerms(row, muteTerms));
+  const itemRows =
+    selectedPillars.length === 0
+      ? []
+      : db
+          .select({
+            id: items.id,
+            title: items.title,
+            url: items.url,
+            sourceName: sources.name,
+            excerpt: items.excerpt,
+            publishedAt: items.publishedAt,
+            pillarSlug: itemPillars.pillarSlug,
+            pillarScore: itemPillars.score,
+            aiScore: aiItemScores.finalScore,
+            whyShown: aiItemScores.whyShown,
+            confidence: aiItemScores.confidence,
+            articleSummaryTldr: aiArticleSummaries.tldr,
+            articleSummaryGeneratedAt: aiArticleSummaries.generatedAt,
+          })
+          .from(items)
+          .innerJoin(sources, eq(items.sourceId, sources.id))
+          .innerJoin(itemPillars, eq(items.id, itemPillars.itemId))
+          .leftJoin(aiItemScores, eq(items.id, aiItemScores.itemId))
+          .leftJoin(aiArticleSummaries, eq(items.id, aiArticleSummaries.itemId))
+          .where(inArray(itemPillars.pillarSlug, selectedPillars))
+          .orderBy(
+            includeAiFeatures
+              ? desc(sql`COALESCE(${aiItemScores.finalScore}, ${itemPillars.score})`)
+              : desc(itemPillars.score),
+          )
+          .limit(DEFAULT_ITEM_LIMIT * QUERY_ROW_MULTIPLIER)
+          .all()
+          .filter((row) => {
+            const feedback = feedbackByItem.get(row.id);
+            return feedback?.isHidden !== true && feedback?.isSaved !== true;
+          })
+          .filter((row) => !mutedByTerms(row, muteTerms));
 
   const byId = new Map<string, DashboardItem>();
   for (const row of itemRows) {

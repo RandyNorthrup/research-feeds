@@ -14,7 +14,6 @@ services:
       BACKUP_RETENTION_DAYS: '30'
       INGEST_CRON: '0 * * * *'
       RETENTION_DAYS: '30'
-      AI_CURATION_ENABLED: 'false'
     ports:
       - '127.0.0.1:3000:3000'
     volumes:

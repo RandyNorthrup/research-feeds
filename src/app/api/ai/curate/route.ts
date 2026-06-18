@@ -7,8 +7,7 @@ const REDIRECT_STATUS = 303;
 
 export async function POST(request: Request) {
   const formData = await request.formData();
-  const force = formData.get('force') === 'true';
-  const summary = await runAiCuration({ force });
+  const summary = await runAiCuration();
 
   const redirectUrl = appRedirectUrl(request);
   redirectUrl.searchParams.set('ai', summary.status);
@@ -18,6 +17,6 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
-  const summary = await runAiCuration({ force: true });
+  const summary = await runAiCuration();
   return NextResponse.json(summary);
 }

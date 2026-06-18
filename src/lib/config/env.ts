@@ -17,7 +17,6 @@ const DEFAULT_BACKUP_DIR = './backups';
 const DEFAULT_BACKUP_RETENTION_DAYS = 30;
 const MIN_BACKUP_RETENTION_DAYS = 1;
 const MAX_BACKUP_RETENTION_DAYS = 3_650;
-const DEFAULT_AI_CURATION_ENABLED = false;
 const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
 const DEFAULT_AI_MAX_ITEMS_PER_RUN = 12;
 const DEFAULT_AI_DAILY_ITEM_LIMIT = 100;
@@ -33,19 +32,6 @@ const OPTIONAL_TEXT = z.preprocess(
   (value) => (value === '' ? undefined : value),
   z.string().trim().min(1).optional(),
 );
-
-function booleanFromEnv(defaultValue: boolean) {
-  return z
-    .enum(['true', 'false', '1', '0'])
-    .optional()
-    .transform((value) => {
-      if (value === undefined) {
-        return defaultValue;
-      }
-
-      return value === 'true' || value === '1';
-    });
-}
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
@@ -69,7 +55,6 @@ const envSchema = z.object({
     .max(MAX_BACKUP_RETENTION_DAYS)
     .default(DEFAULT_BACKUP_RETENTION_DAYS),
   OPENAI_API_KEY: OPTIONAL_TEXT,
-  AI_CURATION_ENABLED: booleanFromEnv(DEFAULT_AI_CURATION_ENABLED),
   OPENAI_MODEL: z.string().trim().min(1).default(DEFAULT_OPENAI_MODEL),
   AI_MAX_ITEMS_PER_RUN: z.coerce
     .number()

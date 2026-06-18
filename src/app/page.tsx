@@ -7,7 +7,6 @@ import { listSourceQualitySnapshots } from '@/lib/sources/quality';
 import { listSourceSuggestions } from '@/lib/sources/suggestions';
 import { APP_DESCRIPTION, APP_NAME, APP_VERSION } from '@/lib/constants';
 import { groupPillarsByCategory, PILLARS } from '@/lib/pillars/catalog';
-import Link from 'next/link';
 import { ContentViewTabs } from './content-view-tabs';
 import { FeedItemCard } from './feed-item-card';
 import { PillarFilterList } from './pillar-filter-list';
@@ -31,6 +30,7 @@ const FEED_VIEW = 'feed';
 const SAVED_VIEW = 'saved';
 const SETTINGS_VIEW = 'settings';
 const STATUS_VIEW = 'status';
+const EMPTY_PILLARS_PARAM = 'none';
 
 type ContentView = typeof FEED_VIEW | typeof SAVED_VIEW | typeof SETTINGS_VIEW | typeof STATUS_VIEW;
 
@@ -42,8 +42,12 @@ function selectedPillarsFrom(
   raw: string | string[] | undefined,
   fallbackPillars: readonly string[],
 ): readonly string[] {
-  if (typeof raw !== 'string' || raw.length === 0) {
+  if (typeof raw !== 'string') {
     return fallbackPillars;
+  }
+
+  if (raw === EMPTY_PILLARS_PARAM || raw.length === 0) {
+    return [];
   }
 
   const selected = raw.split(',').filter((slug) => PILLARS.some((pillar) => pillar.slug === slug));
@@ -66,9 +70,10 @@ function selectedViewFrom(raw: string | string[] | undefined): ContentView {
 
 function contentViewHref(view: ContentView, selectedPillars: readonly string[]): string {
   const params = new URLSearchParams();
-  if (selectedPillars.length > 0) {
-    params.set('pillars', selectedPillars.join(','));
-  }
+  params.set(
+    'pillars',
+    selectedPillars.length === 0 ? EMPTY_PILLARS_PARAM : selectedPillars.join(','),
+  );
   if (view === SAVED_VIEW) {
     params.set('view', SAVED_VIEW);
   }
@@ -83,11 +88,22 @@ function contentViewHref(view: ContentView, selectedPillars: readonly string[]):
   return query.length === 0 ? '/' : `/?${query}`;
 }
 
+function pillarSelectionHref(
+  selectedPillars: readonly string[],
+  selectedView: ContentView,
+): string {
+  return contentViewHref(selectedView, selectedPillars);
+}
+
 function statusMessage(params: Record<string, string | string[] | undefined>): string | null {
   const explicitMessage = typeof params.message === 'string' ? params.message : null;
 
   if (typeof params.ingest === 'string') {
-    return `Ingestion ${params.ingest}. Found ${String(params.found ?? '0')} items.`;
+    const aiStatus =
+      typeof params.ai === 'string'
+        ? ` AI curation ${params.ai}; scored ${String(params.scored ?? '0')} items.`
+        : '';
+    return `Ingestion ${params.ingest}. Found ${String(params.found ?? '0')} items.${aiStatus}`;
   }
 
   if (typeof params.ai === 'string') {
@@ -123,15 +139,6 @@ function selectedPillarInputs(selectedPillars: readonly string[]) {
   ));
 }
 
-function feedbackReturnInputs(selectedPillars: readonly string[], returnView: ContentView) {
-  return (
-    <>
-      <input type="hidden" name="returnPillars" value={selectedPillars.join(',')} />
-      <input type="hidden" name="returnView" value={returnView} />
-    </>
-  );
-}
-
 function viewTitle(view: ContentView): string {
   if (view === SAVED_VIEW) {
     return 'Saved For Later';
@@ -161,13 +168,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const activeFavoritePillars =
     favoriteLists.find((favorite) => favorite.isActive)?.pillarSlugs ?? FEATURED_PILLARS;
   const selectedPillars = selectedPillarsFrom(params.pillars, activeFavoritePillars);
-  const selectedPillarParam = selectedPillars.join(',');
+  const selectedPillarParam =
+    selectedPillars.length === 0 ? EMPTY_PILLARS_PARAM : selectedPillars.join(',');
   const selectedView = selectedViewFrom(params.view);
+  const allPillarSlugs = PILLARS.map((pillar) => pillar.slug);
   const groups = groupPillarsByCategory().map((group) => ({
     category: group.category,
     pillars: group.pillars.map((pillar) => ({ name: pillar.name, slug: pillar.slug })),
   }));
-  const dashboard = getDashboardData(selectedPillars, { includeAiFeatures: true });
+  const dashboard = getDashboardData(selectedPillars, {
+    includeAiFeatures: appSettings.openAiApiKeyReady,
+  });
   const visibleItemCount =
     selectedView === SAVED_VIEW ? dashboard.savedItems.length : dashboard.items.length;
   const sourceRows = getSourceCatalog();
@@ -228,15 +239,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               Refresh feeds
             </button>
           </form>
-          {appSettings.openAiApiKeyReady ? (
-            <form action="/api/ai/curate" method="post">
-              <input type="hidden" name="force" value="true" />
-              <input type="hidden" name="returnView" value={FEED_VIEW} />
-              <button className="button button--secondary" type="submit">
-                Curate pillars
-              </button>
-            </form>
-          ) : null}
         </section>
       ) : null}
 
@@ -245,9 +247,20 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           <h2>Pillars</h2>
           <div className="pill-summary">
             <span>{selectedPillarLabel(selectedPillars)}</span>
-            <Link className="text-button text-button--link" href="/">
-              Featured set
-            </Link>
+            <div className="pill-actions" aria-label="Pillar selection actions">
+              <a
+                className="text-button text-button--link"
+                href={pillarSelectionHref(allPillarSlugs, selectedView)}
+              >
+                Select all
+              </a>
+              <a
+                className="text-button text-button--link"
+                href={pillarSelectionHref([], selectedView)}
+              >
+                Deselect all
+              </a>
+            </div>
           </div>
           <PillarFilterList
             activeView={selectedView}
@@ -343,6 +356,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                     canSummarize={appSettings.openAiApiKeyReady}
                     key={item.id}
                     item={item}
+                    mode={FEED_VIEW}
                     selectedPillarParam={selectedPillarParam}
                   />
                 ))}
@@ -356,45 +370,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             ) : (
               <div className="item-list">
                 {dashboard.savedItems.map((item) => (
-                  <article key={`${item.id}-${item.savedAt}`} className="item-card">
-                    <div className="item-card__header">
-                      <p className="item-card__source">{item.sourceName}</p>
-                      <p className="item-card__score">saved {item.savedAt}</p>
-                    </div>
-                    <h3>
-                      <a href={item.url} rel="noreferrer" target="_blank">
-                        {item.title}
-                      </a>
-                    </h3>
-                    <p>{item.excerpt}</p>
-                    {item.pillarSlugs.length === 0 ? null : (
-                      <p className="item-card__tags">
-                        {item.pillarSlugs.slice(0, 4).map((slug) => (
-                          <span key={slug} className="keyword">
-                            {slug}
-                          </span>
-                        ))}
-                      </p>
-                    )}
-                    <div className="feedback-row">
-                      <form action="/api/feedback" method="post">
-                        <input type="hidden" name="itemId" value={item.id} />
-                        <input type="hidden" name="action" value="unsave" />
-                        {feedbackReturnInputs(selectedPillars, SAVED_VIEW)}
-                        <button className="text-button" type="submit">
-                          Unsave
-                        </button>
-                      </form>
-                      <form action="/api/feedback" method="post">
-                        <input type="hidden" name="itemId" value={item.id} />
-                        <input type="hidden" name="action" value="hide" />
-                        {feedbackReturnInputs(selectedPillars, SAVED_VIEW)}
-                        <button className="text-button" type="submit">
-                          Hide
-                        </button>
-                      </form>
-                    </div>
-                  </article>
+                  <FeedItemCard
+                    canSummarize={appSettings.openAiApiKeyReady}
+                    key={`${item.id}-${item.savedAt}`}
+                    item={item}
+                    mode={SAVED_VIEW}
+                    selectedPillarParam={selectedPillarParam}
+                  />
                 ))}
               </div>
             )

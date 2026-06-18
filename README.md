@@ -47,7 +47,8 @@ pillar classification/ranking and on-demand article TLDR summaries.
   database optimize, and low-quality source pausing.
 - Optional OpenAI pillar curation with schema-constrained JSON, Zod validation,
   valid pillar enums, AI score/confidence, "why shown", token/cost logging,
-  retry/backoff, daily caps, and request timeout controls.
+  retry/backoff, daily caps, and request timeout controls. When a key has a
+  successful test, curation runs after feed refresh and scheduled ingestion.
 - AI summary buttons appear on feed items only after an API key is configured and
   successfully tested. Summaries fetch the source article, produce a TLDR, and
   can be exported as HTML with reference links.
@@ -123,7 +124,6 @@ Documented in [`.env.example`](.env.example).
 | `RETENTION_DAYS` | no | `30` | Stale item retention window |
 | `BACKUP_DIR` | no | `./backups` | SQLite backup output directory |
 | `BACKUP_RETENTION_DAYS` | no | `30` | Local backup file retention |
-| `AI_CURATION_ENABLED` | no | `false` | Enables scheduled worker curation after ingestion when the OpenAI key has a successful test |
 | `OPENAI_API_KEY` | no | - | Optional key; can also be entered in Settings |
 | `OPENAI_MODEL` | no | `gpt-5.4-mini` | OpenAI model used for curation and summaries |
 | `AI_MAX_ITEMS_PER_RUN` | no | `12` | Max candidate items per AI run |
