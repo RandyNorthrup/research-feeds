@@ -14,17 +14,30 @@ type PillarFilterGroup = {
 
 type PillarFilterListProps = {
   activeView: ContentView;
+  feedKeywords: readonly string[];
+  feedLimit: number;
   groups: readonly PillarFilterGroup[];
   selectedPillars: readonly string[];
 };
 
 const EMPTY_PILLARS_PARAM = 'none';
 
-function hrefForPillars(nextPillars: readonly string[], activeView: ContentView): string {
+function hrefForPillars(
+  nextPillars: readonly string[],
+  activeView: ContentView,
+  feedLimit: number,
+  feedKeywords: readonly string[],
+): string {
   const params = new URLSearchParams();
   params.set('pillars', nextPillars.length === 0 ? EMPTY_PILLARS_PARAM : nextPillars.join(','));
   if (activeView !== 'feed') {
     params.set('view', activeView);
+  }
+  if (activeView === 'feed' || activeView === 'saved') {
+    params.set('limit', String(feedLimit));
+    if (feedKeywords.length > 0) {
+      params.set('keywords', feedKeywords.join(','));
+    }
   }
 
   const query = params.toString();
@@ -59,7 +72,13 @@ function selectedPillarsFromLocation(fallback: readonly string[]): readonly stri
   return rawPillars.split(',').filter((slug) => slug.length > 0);
 }
 
-export function PillarFilterList({ activeView, groups, selectedPillars }: PillarFilterListProps) {
+export function PillarFilterList({
+  activeView,
+  feedKeywords,
+  feedLimit,
+  groups,
+  selectedPillars,
+}: PillarFilterListProps) {
   const router = useRouter();
   const selected = new Set(selectedPillars);
 
@@ -90,7 +109,9 @@ export function PillarFilterList({ activeView, groups, selectedPillars }: Pillar
                           isChecked,
                           selectedPillarsFromLocation(selectedPillars),
                         );
-                        router.push(hrefForPillars(nextPillars, activeView));
+                        router.push(
+                          hrefForPillars(nextPillars, activeView, feedLimit, feedKeywords),
+                        );
                       }}
                       type="checkbox"
                     />

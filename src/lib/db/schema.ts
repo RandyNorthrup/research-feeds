@@ -268,6 +268,28 @@ export const sourceSuggestions = sqliteTable('source_suggestions', {
   score: integer('score').notNull(),
   reason: text('reason').notNull(),
   status: text('status', { enum: ['pending', 'approved', 'rejected'] }).notNull(),
+  scanRunId: text('scan_run_id'),
+  evidenceUrl: text('evidence_url'),
+  validationStatus: text('validation_status', {
+    enum: ['untested', 'success', 'failed'],
+  })
+    .notNull()
+    .default('untested'),
+  validationError: text('validation_error'),
+  verifiedAt: text('verified_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
+});
+
+export const sourceScanRuns = sqliteTable('source_scan_runs', {
+  id: text('id').primaryKey(),
+  startedAt: text('started_at').notNull(),
+  finishedAt: text('finished_at'),
+  status: text('status', { enum: ['running', 'success', 'failed', 'skipped'] }).notNull(),
+  model: text('model').notNull(),
+  reasoningEffort: text('reasoning_effort').notNull(),
+  candidatesFound: integer('candidates_found').notNull(),
+  suggestionsCreated: integer('suggestions_created').notNull(),
+  sourcesRemoved: integer('sources_removed').notNull().default(0),
+  errorMessage: text('error_message'),
 });

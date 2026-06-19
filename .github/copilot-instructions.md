@@ -9,8 +9,8 @@ Lighthouse.
 
 Current app capabilities include public-feed ingestion, dashboard, source health, source
 quality, feedback, favorites, mute rules, OPML import/export, feed discovery, source
-suggestions, Docker worker, optional OpenAI curation, AI evals, prompt tools, similarity,
-draft export, backup, restore verification, metrics, and nonce CSP.
+suggestions, Docker worker, optional OpenAI curation and article summaries, item export,
+backup, restore verification, metrics, and nonce CSP.
 
 When generating code:
 
@@ -21,7 +21,8 @@ When generating code:
   justification tracked in PLAN.md.
 - Do not introduce a dependency before code consumes it; verify version, compatibility, and
   security first.
-- Never emit secrets; validate environment input with Zod; keep `npm audit` and gitleaks clean.
+- Never emit secrets; validate environment input with Zod; keep `npm audit` and
+  `npm run security:secrets` clean.
 - Follow Prettier and the flat ESLint config; lint runs with zero warnings allowed.
 
 Completion requires `npm run quality:ci` and current README / PLAN / CHANGELOG entries.

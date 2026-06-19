@@ -5,6 +5,7 @@ import {
   clearStoredOpenAiApiKey,
   getAppSettings,
   saveOpenAiApiKey,
+  setDailyRefreshSchedule,
   setKeywordPillarFallbackEnabled,
   type PreferenceMutationSummary,
 } from '@/lib/dashboard/preferences';
@@ -12,6 +13,7 @@ import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 
 const REDIRECT_STATUS = 303;
 const SETTINGS_ACTIONS = [
+  'update-refresh-schedule',
   'update-classification',
   'save-openai-key',
   'test-openai-key',
@@ -67,6 +69,19 @@ export async function POST(request: Request) {
 
   if (action === 'clear-openai-key') {
     return redirectFromForm(request, formData, clearStoredOpenAiApiKey());
+  }
+
+  if (action === 'update-refresh-schedule') {
+    const dailyRefreshTime = formData.get('dailyRefreshTime');
+    const dailyRefreshTimeZone = formData.get('dailyRefreshTimeZone');
+    return redirectFromForm(
+      request,
+      formData,
+      setDailyRefreshSchedule(
+        typeof dailyRefreshTime === 'string' ? dailyRefreshTime : '',
+        typeof dailyRefreshTimeZone === 'string' ? dailyRefreshTimeZone : '',
+      ),
+    );
   }
 
   return redirectFromForm(

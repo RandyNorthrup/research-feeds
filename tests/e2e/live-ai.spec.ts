@@ -69,7 +69,7 @@ function seedSummaryFixture() {
       url: SUMMARY_ARTICLE_URL,
       canonicalUrl: `${SUMMARY_ARTICLE_URL}#${itemId}`,
       author: null,
-      excerpt: 'Fixture item for live OpenAI article TLDR summary and HTML export.',
+      excerpt: 'Fixture item for live OpenAI article TLDR summary.',
       publishedAt: now,
       firstSeenAt: now,
       lastSeenAt: now,
@@ -105,10 +105,7 @@ test('curates a seeded public article item with OpenAI', async ({ request }) => 
   expect(score?.itemId).toBe(fixture.itemId);
 });
 
-test('summarizes a public article with OpenAI and exports referenced HTML', async ({
-  page,
-  request,
-}) => {
+test('summarizes a public article with OpenAI', async ({ page, request }) => {
   await verifyOpenAiKey(request);
   const fixture = seedSummaryFixture();
   await page.goto(`/?pillars=${SUMMARY_PILLAR}`);
@@ -118,15 +115,6 @@ test('summarizes a public article with OpenAI and exports referenced HTML', asyn
   await expect(card.getByRole('button', { name: 'AI summary' })).toBeVisible();
   await card.getByRole('button', { name: 'AI summary' }).click();
   await expect(card.getByLabel('AI summary')).toBeVisible({ timeout: LIVE_REQUEST_TIMEOUT_MS });
-
-  const exportLink = card.getByRole('link', { name: 'Export HTML' });
-  await expect(exportLink).toBeVisible();
-  const exportHref = await exportLink.getAttribute('href');
-  expect(exportHref).toContain('/api/ai/summarize/export');
-  const exportResponse = await request.get(exportHref ?? '', { timeout: LIVE_REQUEST_TIMEOUT_MS });
-  expect(exportResponse.ok()).toBeTruthy();
-  const html = await exportResponse.text();
-  expect(html).toContain('<h2>TLDR</h2>');
-  expect(html).toContain('<h2>References</h2>');
-  expect(html).toContain(SUMMARY_ARTICLE_URL);
+  await expect(card.getByLabel('AI summary')).toContainText('TLDR');
+  await expect(card.getByRole('link', { name: 'Export HTML' })).toHaveCount(0);
 });

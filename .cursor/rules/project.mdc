@@ -35,12 +35,15 @@ blockers.
 
 ## Quality Gates
 
-`npm run quality` and `npm run quality:ci` must pass. Do not weaken a gate to force a pass.
+`npm run quality` and `npm run quality:ci` must pass. `quality:ci` includes audit,
+gitleaks secret scanning, Playwright e2e, and Lighthouse. Do not weaken a gate to force a
+pass.
 
 ## Security
 
 No committed secrets. `.env` is gitignored, `.env.example` documents names only. Validate env
-and external input. Keep `npm audit` at high severity and gitleaks clean.
+and external input. Keep `npm audit` at high severity and `npm run security:secrets`
+clean.
 
 ## Documentation
 

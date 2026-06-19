@@ -23,7 +23,7 @@ Report changed files, gates run, failures, fixes, and blockers.
 - No dead code, unused exports/files/deps, silent fallbacks, fake implementations, placeholder code, or mock data outside tests.
 - No broad `any`, suppressed lint, or ignored type errors without inline justification tracked in PLAN.md.
 - Add dependencies only with a consuming implementation and documented purpose, compatibility, and security review.
-- Never commit secrets. Validate env with Zod. Keep audit and gitleaks clean.
+- Never commit secrets. Validate env with Zod. Keep audit and `npm run security:secrets` clean.
 
 ## Gates
 
@@ -33,6 +33,6 @@ npm run quality:ci
 ```
 
 `quality` runs format, lint, typecheck, deadcode, unit, integration, and build.
-`quality:ci` adds audit, Playwright e2e, and Lighthouse.
+`quality:ci` adds audit, gitleaks secret scanning, Playwright e2e, and Lighthouse.
 
 Keep README, PLAN, and CHANGELOG current with the code.

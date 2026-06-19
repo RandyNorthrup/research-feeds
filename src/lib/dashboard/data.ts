@@ -1,4 +1,4 @@
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { desc, eq, inArray, ne, sql } from 'drizzle-orm';
 
 import { getDb } from '@/lib/db/client';
 import {
@@ -19,8 +19,12 @@ import { seedSources } from '@/lib/sources/seed';
 
 import { enabledMuteTerms, getActiveFavoritePillars } from './preferences';
 
-const DEFAULT_ITEM_LIMIT = 40;
-const QUERY_ROW_MULTIPLIER = 4;
+export const FEED_PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 500, 1_000] as const;
+
+const DEFAULT_FEED_PAGE_SIZE = 20;
+const MIN_FEED_PAGE = 1;
+const MAX_SEARCH_KEYWORDS = 12;
+const MAX_SEARCH_KEYWORD_LENGTH = 48;
 const DEFAULT_RECENCY_SCORE = 10;
 const HIDDEN_ACTION = 'hide';
 const SAVED_ACTION = 'save';
@@ -72,8 +76,27 @@ type SavedDashboardItem = {
   } | null;
 };
 
+export type FeedFilters = {
+  page: number;
+  pageSize: number;
+  searchKeywords: readonly string[];
+};
+
+export type FeedPagination = {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  startItem: number;
+  endItem: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+};
+
 export type DashboardData = {
   items: readonly DashboardItem[];
+  feedFilters: FeedFilters;
+  feedPagination: FeedPagination;
   latestAiRun: {
     status: string;
     model: string;
@@ -84,6 +107,8 @@ export type DashboardData = {
     errorMessage: string | null;
   } | null;
   savedItems: readonly SavedDashboardItem[];
+  savedPagination: FeedPagination;
+  savedTotalItems: number;
   sourceCount: number;
   healthySourceCount: number;
   latestRun: {
@@ -96,7 +121,73 @@ export type DashboardData = {
 
 type DashboardOptions = {
   includeAiFeatures?: boolean;
+  feedFilters?: Partial<FeedFilters>;
 };
+
+type RawQueryValue = string | readonly string[] | undefined;
+
+function firstRawString(raw: RawQueryValue): string | null {
+  if (typeof raw === 'string') {
+    return raw;
+  }
+
+  if (Array.isArray(raw)) {
+    return raw.find((value) => value.length > 0) ?? null;
+  }
+
+  return null;
+}
+
+export function normalizeFeedPageSize(raw: RawQueryValue | number): number {
+  const parsed = typeof raw === 'number' ? raw : Number.parseInt(firstRawString(raw) ?? '', 10);
+
+  return FEED_PAGE_SIZE_OPTIONS.find((option) => option === parsed) ?? DEFAULT_FEED_PAGE_SIZE;
+}
+
+export function normalizeFeedPage(raw: RawQueryValue | number): number {
+  const parsed = typeof raw === 'number' ? raw : Number.parseInt(firstRawString(raw) ?? '', 10);
+
+  return Number.isSafeInteger(parsed) && parsed >= MIN_FEED_PAGE ? parsed : MIN_FEED_PAGE;
+}
+
+export function normalizeSearchKeywords(...rawValues: readonly RawQueryValue[]): readonly string[] {
+  const keywords: string[] = [];
+  const seen = new Set<string>();
+
+  for (const rawValue of rawValues) {
+    const values =
+      typeof rawValue === 'string' ? [rawValue] : Array.isArray(rawValue) ? rawValue : [];
+
+    for (const value of values) {
+      for (const piece of value.split(',')) {
+        const keyword = piece
+          .trim()
+          .replace(/\s+/g, ' ')
+          .slice(0, MAX_SEARCH_KEYWORD_LENGTH)
+          .toLowerCase();
+        if (keyword.length === 0 || seen.has(keyword)) {
+          continue;
+        }
+
+        seen.add(keyword);
+        keywords.push(keyword);
+        if (keywords.length >= MAX_SEARCH_KEYWORDS) {
+          return keywords;
+        }
+      }
+    }
+  }
+
+  return keywords;
+}
+
+function normalizeFeedFilters(filters: DashboardOptions['feedFilters']): FeedFilters {
+  return {
+    page: normalizeFeedPage(filters?.page),
+    pageSize: normalizeFeedPageSize(filters?.pageSize),
+    searchKeywords: normalizeSearchKeywords(filters?.searchKeywords),
+  };
+}
 
 function recencyScore(publishedAt: string | null): number {
   if (publishedAt === null) {
@@ -162,6 +253,78 @@ function mutedByTerms(
   return terms.some((term) => haystack.includes(term));
 }
 
+type SearchableDashboardItem = {
+  title: string;
+  excerpt: string;
+  sourceName: string;
+  pillarSlugs: readonly string[];
+};
+
+function matchesSearchKeywords(
+  item: SearchableDashboardItem,
+  searchKeywords: readonly string[],
+): boolean {
+  if (searchKeywords.length === 0) {
+    return true;
+  }
+
+  const haystack =
+    `${item.title} ${item.excerpt} ${item.sourceName} ${item.pillarSlugs.join(' ')}`.toLowerCase();
+  return searchKeywords.every((keyword) => haystack.includes(keyword));
+}
+
+function sortedFeedItems(
+  itemMap: ReadonlyMap<string, DashboardItem>,
+  includeAiFeatures: boolean,
+): DashboardItem[] {
+  return Array.from(itemMap.values()).sort((left, right) => {
+    const leftScore = includeAiFeatures
+      ? (left.aiScore ?? left.deterministicScore)
+      : left.deterministicScore;
+    const rightScore = includeAiFeatures
+      ? (right.aiScore ?? right.deterministicScore)
+      : right.deterministicScore;
+    if (rightScore !== leftScore) {
+      return rightScore - leftScore;
+    }
+
+    const leftPublished = left.publishedAt === null ? 0 : new Date(left.publishedAt).getTime();
+    const rightPublished = right.publishedAt === null ? 0 : new Date(right.publishedAt).getTime();
+    if (rightPublished !== leftPublished) {
+      return rightPublished - leftPublished;
+    }
+
+    return left.id.localeCompare(right.id);
+  });
+}
+
+function paginateItems<T>(
+  allItems: readonly T[],
+  filters: FeedFilters,
+): { items: readonly T[]; pagination: FeedPagination } {
+  const totalItems = allItems.length;
+  const totalPages = Math.max(MIN_FEED_PAGE, Math.ceil(totalItems / filters.pageSize));
+  const page = Math.min(filters.page, totalPages);
+  const startIndex = (page - MIN_FEED_PAGE) * filters.pageSize;
+  const pageItems = allItems.slice(startIndex, startIndex + filters.pageSize);
+  const startItem = totalItems === EMPTY_COUNT ? EMPTY_COUNT : startIndex + 1;
+  const endItem = startIndex + pageItems.length;
+
+  return {
+    items: pageItems,
+    pagination: {
+      page,
+      pageSize: filters.pageSize,
+      totalItems,
+      totalPages,
+      startItem,
+      endItem,
+      hasPreviousPage: page > MIN_FEED_PAGE,
+      hasNextPage: page < totalPages,
+    },
+  };
+}
+
 function latestIngestionRun() {
   return (
     getDb()
@@ -178,7 +341,7 @@ function latestIngestionRun() {
   );
 }
 
-function latestAiRun() {
+function latestAiRunRow(includeSkipped: boolean) {
   return (
     getDb()
       .select({
@@ -193,10 +356,15 @@ function latestAiRun() {
       })
       .from(aiRuns)
       .leftJoin(aiUsageEvents, eq(aiRuns.id, aiUsageEvents.runId))
+      .where(includeSkipped ? undefined : ne(aiRuns.status, 'skipped'))
       .orderBy(desc(aiRuns.startedAt))
       .limit(1)
       .get() ?? null
   );
+}
+
+function latestAiRun() {
+  return latestAiRunRow(false) ?? latestAiRunRow(true);
 }
 
 function savedItems(
@@ -264,6 +432,21 @@ function savedItems(
   return Array.from(byId.values());
 }
 
+function filterSavedItems(
+  allItems: readonly SavedDashboardItem[],
+  selectedPillars: readonly string[],
+  filters: FeedFilters,
+): readonly SavedDashboardItem[] {
+  if (selectedPillars.length === EMPTY_COUNT) {
+    return [];
+  }
+
+  const selectedPillarSet = new Set(selectedPillars);
+  return allItems
+    .filter((item) => item.pillarSlugs.some((pillarSlug) => selectedPillarSet.has(pillarSlug)))
+    .filter((item) => matchesSearchKeywords(item, filters.searchKeywords));
+}
+
 export function getDashboardData(
   pillarSlugs?: readonly string[],
   options: DashboardOptions = {},
@@ -271,6 +454,7 @@ export function getDashboardData(
   seedSources();
   const db = getDb();
   const includeAiFeatures = options.includeAiFeatures ?? true;
+  const feedFilters = normalizeFeedFilters(options.feedFilters);
   const feedbackByItem = feedbackSummaries();
   const activeFavoritePillars = getActiveFavoritePillars();
   const selectedPillars =
@@ -309,7 +493,6 @@ export function getDashboardData(
               ? desc(sql`COALESCE(${aiItemScores.finalScore}, ${itemPillars.score})`)
               : desc(itemPillars.score),
           )
-          .limit(DEFAULT_ITEM_LIMIT * QUERY_ROW_MULTIPLIER)
           .all()
           .filter((row) => {
             const feedback = feedbackByItem.get(row.id);
@@ -362,20 +545,21 @@ export function getDashboardData(
     .from(sourceHealth)
     .where(eq(sourceHealth.lastStatus, 'success'))
     .all().length;
-  const aiRun = includeAiFeatures ? latestAiRun() : null;
+  const aiRun = latestAiRun();
+  const filteredItems = sortedFeedItems(byId, includeAiFeatures).filter((item) =>
+    matchesSearchKeywords(item, feedFilters.searchKeywords),
+  );
+  const paginatedFeed = paginateItems(filteredItems, feedFilters);
+  const allSavedItems = savedItems(feedbackByItem);
+  const paginatedSaved = paginateItems(
+    filterSavedItems(allSavedItems, selectedPillars, feedFilters),
+    feedFilters,
+  );
 
   return {
-    items: Array.from(byId.values())
-      .sort((left, right) => {
-        const leftScore = includeAiFeatures
-          ? (left.aiScore ?? left.deterministicScore)
-          : left.deterministicScore;
-        const rightScore = includeAiFeatures
-          ? (right.aiScore ?? right.deterministicScore)
-          : right.deterministicScore;
-        return rightScore - leftScore;
-      })
-      .slice(0, DEFAULT_ITEM_LIMIT),
+    items: paginatedFeed.items,
+    feedFilters,
+    feedPagination: paginatedFeed.pagination,
     latestAiRun:
       aiRun === null
         ? null
@@ -388,7 +572,9 @@ export function getDashboardData(
             estimatedCostMicroUsd: aiRun.estimatedCostMicroUsd,
             errorMessage: aiRun.errorMessage,
           },
-    savedItems: savedItems(feedbackByItem),
+    savedItems: paginatedSaved.items,
+    savedPagination: paginatedSaved.pagination,
+    savedTotalItems: allSavedItems.length,
     sourceCount,
     healthySourceCount,
     latestRun: latestIngestionRun(),

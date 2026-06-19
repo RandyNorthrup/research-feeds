@@ -26,6 +26,10 @@ export type SourceSuggestionSummary = {
   score: number;
   reason: string;
   status: 'pending' | 'approved' | 'rejected';
+  evidenceUrl: string | null;
+  validationStatus: 'untested' | 'success' | 'failed';
+  validationError: string | null;
+  verifiedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -113,6 +117,10 @@ export function listSourceSuggestions(
       score: sourceSuggestions.score,
       reason: sourceSuggestions.reason,
       status: sourceSuggestions.status,
+      evidenceUrl: sourceSuggestions.evidenceUrl,
+      validationStatus: sourceSuggestions.validationStatus,
+      validationError: sourceSuggestions.validationError,
+      verifiedAt: sourceSuggestions.verifiedAt,
       createdAt: sourceSuggestions.createdAt,
       updatedAt: sourceSuggestions.updatedAt,
     })
@@ -129,6 +137,10 @@ export function listSourceSuggestions(
       score: row.score,
       reason: row.reason,
       status: row.status,
+      evidenceUrl: row.evidenceUrl,
+      validationStatus: row.validationStatus,
+      validationError: row.validationError,
+      verifiedAt: row.verifiedAt,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     }));
@@ -146,6 +158,10 @@ function getSourceSuggestion(suggestionId: string): SourceSuggestionSummary | nu
         score: sourceSuggestions.score,
         reason: sourceSuggestions.reason,
         status: sourceSuggestions.status,
+        evidenceUrl: sourceSuggestions.evidenceUrl,
+        validationStatus: sourceSuggestions.validationStatus,
+        validationError: sourceSuggestions.validationError,
+        verifiedAt: sourceSuggestions.verifiedAt,
         createdAt: sourceSuggestions.createdAt,
         updatedAt: sourceSuggestions.updatedAt,
       })
@@ -165,6 +181,10 @@ function getSourceSuggestion(suggestionId: string): SourceSuggestionSummary | nu
     score: row.score,
     reason: row.reason,
     status: row.status,
+    evidenceUrl: row.evidenceUrl,
+    validationStatus: row.validationStatus,
+    validationError: row.validationError,
+    verifiedAt: row.verifiedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

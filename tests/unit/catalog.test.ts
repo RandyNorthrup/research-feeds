@@ -5,7 +5,9 @@ import { PILLAR_CATEGORIES } from '@/lib/pillars/types';
 import { SEED_SOURCES } from '@/lib/sources/catalog';
 
 const MIN_EXPECTED_PILLARS = 50;
-const MIN_SOURCES_PER_PILLAR = 3;
+const MIN_SOURCES_PER_PILLAR = 5;
+const MIN_NON_REDDIT_SOURCES_PER_PILLAR = 2;
+const MIN_NON_REDDIT_SOURCE_COUNT = 100;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 describe('pillar catalog', () => {
@@ -49,12 +51,38 @@ describe('pillar catalog', () => {
     expect(groups.flatMap((group) => group.pillars).length).toBe(PILLARS.length);
   });
 
-  it('has at least three seeded sources for every pillar', () => {
+  it('has broad seeded source coverage for every pillar', () => {
     for (const pillar of PILLARS) {
       const sourceCount = SEED_SOURCES.filter((source) =>
         source.pillarSlugs.includes(pillar.slug),
       ).length;
       expect(sourceCount, pillar.slug).toBeGreaterThanOrEqual(MIN_SOURCES_PER_PILLAR);
+    }
+  });
+
+  it('does not rely on Reddit-only source coverage for any pillar', () => {
+    const nonRedditSources = SEED_SOURCES.filter((source) => !source.id.startsWith('reddit-'));
+    expect(nonRedditSources.length).toBeGreaterThanOrEqual(MIN_NON_REDDIT_SOURCE_COUNT);
+
+    for (const pillar of PILLARS) {
+      const sourceCount = nonRedditSources.filter((source) =>
+        source.pillarSlugs.includes(pillar.slug),
+      ).length;
+      expect(sourceCount, pillar.slug).toBeGreaterThanOrEqual(MIN_NON_REDDIT_SOURCES_PER_PILLAR);
+    }
+  });
+
+  it('keeps seeded source IDs unique', () => {
+    const ids = SEED_SOURCES.map((source) => source.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('only maps seeded sources to known pillar slugs', () => {
+    const knownSlugs = new Set(PILLARS.map((pillar) => pillar.slug));
+    for (const source of SEED_SOURCES) {
+      for (const pillarSlug of source.pillarSlugs) {
+        expect(knownSlugs.has(pillarSlug), `${source.id}:${pillarSlug}`).toBe(true);
+      }
     }
   });
 

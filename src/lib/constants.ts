@@ -9,6 +9,6 @@
 export const APP_NAME = 'In The Know';
 
 export const APP_DESCRIPTION =
-  'Personal curation dashboard for public feeds, organized by topic pillar.';
+  'Personal curation dashboard for public feeds, organized by areas of interest.';
 
 export const APP_VERSION = '0.1.0';

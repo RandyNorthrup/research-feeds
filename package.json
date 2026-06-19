@@ -26,8 +26,9 @@
     "quality:lighthouse": "node scripts/lighthouse-check.mjs",
     "maintenance:restore": "node scripts/restore-backup.mjs",
     "security:audit": "npm audit --audit-level=high",
+    "security:secrets": "node scripts/gitleaks-check.mjs",
     "quality": "npm run format:check && npm run lint && npm run typecheck && npm run deadcode && npm run test:unit && npm run test:integration && npm run build",
-    "quality:ci": "npm run quality && npm run security:audit && npm run test:e2e && npm run quality:lighthouse",
+    "quality:ci": "npm run quality && npm run security:audit && npm run security:secrets && npm run test:e2e && npm run quality:lighthouse",
     "prepare": "husky"
   },
   "dependencies": {

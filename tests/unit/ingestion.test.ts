@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { parseRetryAfterMs } from '@/lib/ingestion/feed-adapter';
 import { canonicalizeUrl, excerptFrom, scorePillars } from '@/lib/ingestion/normalize';
 import { SourceUrlValidationError, validatePublicFeedUrl } from '@/lib/sources/validation';
 
@@ -53,5 +54,15 @@ describe('item normalization', () => {
 
     expect(scores.map((score) => score.pillarSlug)).toContain('software-engineering');
     expect(scores.map((score) => score.pillarSlug)).toContain('web-development');
+  });
+});
+
+describe('feed fetch metadata', () => {
+  it('parses Retry-After seconds and HTTP dates', () => {
+    const now = new Date('2026-06-19T00:00:00.000Z');
+
+    expect(parseRetryAfterMs('120', now)).toBe(120_000);
+    expect(parseRetryAfterMs('Fri, 19 Jun 2026 00:02:00 GMT', now)).toBe(120_000);
+    expect(parseRetryAfterMs('not a date', now)).toBeNull();
   });
 });

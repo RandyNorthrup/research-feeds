@@ -50,18 +50,16 @@ jobs:
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
-    env:
-      GITLEAKS_VERSION: 8.24.3
     steps:
       - uses: actions/checkout@v4
-      # Deterministic filesystem scan of the working tree. Avoids the
-      # gitleaks-action commit-range edge case on a repo's first push, and needs
-      # no license for individual accounts.
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
       - name: Scan working tree for secrets (gitleaks)
-        run: |
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" detect --source . --no-git --redact --verbose --exit-code 1
+        run: npm run security:secrets
 
   docker:
     name: Docker build

@@ -15,7 +15,7 @@ import { recordMetric } from '@/lib/metrics/service';
 import { getAppSettings } from '@/lib/dashboard/preferences';
 import { seedSources } from '@/lib/sources/seed';
 
-import { fetchFeedSource } from './feed-adapter';
+import { FeedFetchError, fetchFeedSource } from './feed-adapter';
 import { stableId } from './normalize';
 import type { FeedSource, IngestionSummary, NormalizedItem, SourceFetchResult } from './types';
 
@@ -25,6 +25,7 @@ const SUCCESS_INCREMENT = 1;
 const BASE_FAILURE_COOLDOWN_MINUTES = 15;
 const MAX_FAILURE_COOLDOWN_MINUTES = 360;
 const MINUTES_TO_MS = 60_000;
+const RETRY_AFTER_BUFFER_MS = 60_000;
 
 type SourceRow = {
   id: string;
@@ -38,13 +39,30 @@ type SourcePillarRow = {
   pillarSlug: string;
 };
 
-function chunk<T>(itemsToChunk: readonly T[], size: number): readonly T[][] {
-  const chunks: T[][] = [];
-  for (let index = 0; index < itemsToChunk.length; index += size) {
-    chunks.push(itemsToChunk.slice(index, index + size));
+function hostnameFor(source: FeedSource): string {
+  return new URL(source.url).hostname.toLowerCase();
+}
+
+function nextHostLimitedBatch(sourcesToBatch: readonly FeedSource[]): {
+  batch: readonly FeedSource[];
+  remaining: readonly FeedSource[];
+} {
+  const hosts = new Set<string>();
+  const batch: FeedSource[] = [];
+  const remaining: FeedSource[] = [];
+
+  for (const source of sourcesToBatch) {
+    const hostname = hostnameFor(source);
+    if (batch.length < CONCURRENCY_LIMIT && !hosts.has(hostname)) {
+      hosts.add(hostname);
+      batch.push(source);
+      continue;
+    }
+
+    remaining.push(source);
   }
 
-  return chunks;
+  return { batch, remaining };
 }
 
 function mapSources(
@@ -170,7 +188,12 @@ function markSourceSuccess(sourceId: string, fetchedAt: string, itemCount: numbe
     .run();
 }
 
-function markSourceFailure(sourceId: string, fetchedAt: string, errorMessage: string): void {
+function markSourceFailure(
+  sourceId: string,
+  fetchedAt: string,
+  errorMessage: string,
+  retryAfterMs: number | null,
+): void {
   const db = getDb();
   const existing = db
     .select({ consecutiveFailures: sourceHealth.consecutiveFailures })
@@ -184,8 +207,15 @@ function markSourceFailure(sourceId: string, fetchedAt: string, errorMessage: st
       2 ** Math.max(consecutiveFailures - SUCCESS_INCREMENT, INITIAL_COUNT),
     MAX_FAILURE_COOLDOWN_MINUTES,
   );
-  const cooldownUntil = new Date(
+  const exponentialCooldownUntil = new Date(
     new Date(fetchedAt).getTime() + cooldownMinutes * MINUTES_TO_MS,
+  ).getTime();
+  const retryAfterCooldownUntil =
+    retryAfterMs === null
+      ? INITIAL_COUNT
+      : new Date(fetchedAt).getTime() + retryAfterMs + RETRY_AFTER_BUFFER_MS;
+  const cooldownUntil = new Date(
+    Math.max(exponentialCooldownUntil, retryAfterCooldownUntil),
   ).toISOString();
 
   db.update(sources)
@@ -226,7 +256,8 @@ async function ingestOneSource(
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown source fetch error';
-    markSourceFailure(source.id, fetchedAt, message);
+    const retryAfterMs = error instanceof FeedFetchError ? error.retryAfterMs : null;
+    markSourceFailure(source.id, fetchedAt, message, retryAfterMs);
 
     return {
       sourceId: source.id,
@@ -264,16 +295,19 @@ export async function ingestSources(
 
   const beforeCount = db.select({ id: items.id }).from(items).all().length;
   const results: SourceFetchResult[] = [];
-  for (const sourceChunk of chunk(selectedSources, CONCURRENCY_LIMIT)) {
+  let remainingSources = [...selectedSources];
+  while (remainingSources.length > INITIAL_COUNT) {
+    const { batch, remaining } = nextHostLimitedBatch(remainingSources);
     results.push(
       ...(await Promise.all(
-        sourceChunk.map((source) =>
+        batch.map((source) =>
           ingestOneSource(source, startedAt, {
             keywordFallbackEnabled: appSettings.keywordPillarFallbackEnabled,
           }),
         ),
       )),
     );
+    remainingSources = [...remaining];
   }
   const afterCount = db.select({ id: items.id }).from(items).all().length;
 

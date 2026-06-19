@@ -33,7 +33,7 @@ Run from package scripts:
 
 ```
 npm run quality      # format:check + lint + typecheck + deadcode + unit + integration + build
-npm run quality:ci   # quality + security:audit + test:e2e + quality:lighthouse
+npm run quality:ci   # quality + security:audit + security:secrets + test:e2e + quality:lighthouse
 ```
 
 A feature is **not complete** until required gates pass. Do not weaken a gate (e.g. lower
@@ -52,7 +52,7 @@ relaxed, justify it inline and record it in PLAN.md.
 - Never commit secrets. `.env` is gitignored; document variable **names** in `.env.example`.
 - Validate all environment input (Zod) and fail fast.
 - Validate/sanitize external input; encode output. Apply least privilege.
-- Keep `npm audit` (high) and gitleaks (CI) clean.
+- Keep `npm audit` (high) and `npm run security:secrets` / gitleaks clean.
 
 ## Documentation discipline
 

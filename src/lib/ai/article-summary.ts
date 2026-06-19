@@ -53,7 +53,6 @@ export type ArticleSummary = {
   itemId: string;
   title: string;
   tldr: string;
-  summaryHtml: string;
   referenceLinks: readonly ReferenceLink[];
   sourceUrl: string;
   generatedAt: string;
@@ -165,7 +164,6 @@ function articleSummaryFromRow(
     itemId: row.itemId,
     title: row.title,
     tldr: row.tldr,
-    summaryHtml: row.summaryHtml,
     referenceLinks: JSON.parse(row.referenceLinksJson) as readonly ReferenceLink[],
     sourceUrl: row.sourceUrl,
     generatedAt: row.generatedAt,
@@ -222,7 +220,7 @@ function extractReferenceLinks($: cheerio.CheerioAPI, pageUrl: URL): readonly Re
       );
       links.set(url, { title, url });
     } catch {
-      // Ignore malformed or private article links; exports include only public references.
+      // Ignore malformed or private article links; summaries keep only public references.
     }
   });
 
@@ -417,7 +415,7 @@ function aiReferencesFrom(
     .filter((link): link is ReferenceLink => link !== undefined);
 }
 
-export function buildArticleSummaryHtml(input: {
+function buildArticleSummaryHtml(input: {
   title: string;
   sourceName: string;
   tldr: string;
@@ -453,18 +451,6 @@ export function buildArticleSummaryHtml(input: {
   </article>
 </body>
 </html>`;
-}
-
-function exportFilename(title: string): string {
-  const slug = title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  return `${slug || 'article-summary'}.html`;
-}
-
-export function articleSummaryExportFilename(summary: Pick<ArticleSummary, 'title'>): string {
-  return exportFilename(summary.title);
 }
 
 export function getArticleSummary(itemId: string): ArticleSummary | null {
@@ -599,7 +585,6 @@ export async function generateArticleSummary(itemId: string): Promise<ArticleSum
       itemId: item.id,
       title: article.title,
       tldr: parsed.tldr,
-      summaryHtml,
       referenceLinks,
       sourceUrl: item.url,
       generatedAt,

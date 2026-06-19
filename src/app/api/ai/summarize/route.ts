@@ -12,7 +12,6 @@ function summaryPayload(summary: NonNullable<ReturnType<typeof getArticleSummary
     title: summary.title,
     tldr: summary.tldr,
     generatedAt: summary.generatedAt,
-    exportUrl: `/api/ai/summarize/export?itemId=${encodeURIComponent(summary.itemId)}`,
   };
 }
 

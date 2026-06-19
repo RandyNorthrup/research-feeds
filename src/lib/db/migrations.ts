@@ -315,6 +315,42 @@ const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX IF NOT EXISTS ai_article_summaries_generated_at_idx ON ai_article_summaries(generated_at);
     `,
   },
+  {
+    id: '008_weekly_source_scans',
+    schemaAlreadyApplied: (sqlite) =>
+      tableExists(sqlite, 'source_scan_runs') &&
+      columnExists(sqlite, 'source_suggestions', 'validation_status'),
+    sql: `
+      CREATE TABLE IF NOT EXISTS source_scan_runs (
+        id TEXT PRIMARY KEY,
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        status TEXT NOT NULL CHECK (status IN ('running', 'success', 'failed', 'skipped')),
+        model TEXT NOT NULL,
+        reasoning_effort TEXT NOT NULL,
+        candidates_found INTEGER NOT NULL,
+        suggestions_created INTEGER NOT NULL,
+        sources_removed INTEGER NOT NULL DEFAULT 0,
+        error_message TEXT
+      );
+
+      ALTER TABLE source_suggestions ADD COLUMN scan_run_id TEXT;
+      ALTER TABLE source_suggestions ADD COLUMN evidence_url TEXT;
+      ALTER TABLE source_suggestions ADD COLUMN validation_status TEXT NOT NULL DEFAULT 'untested' CHECK (validation_status IN ('untested', 'success', 'failed'));
+      ALTER TABLE source_suggestions ADD COLUMN validation_error TEXT;
+      ALTER TABLE source_suggestions ADD COLUMN verified_at TEXT;
+
+      CREATE INDEX IF NOT EXISTS source_scan_runs_started_at_idx ON source_scan_runs(started_at);
+      CREATE INDEX IF NOT EXISTS source_suggestions_validation_status_idx ON source_suggestions(validation_status);
+    `,
+  },
+  {
+    id: '009_source_scan_removals',
+    schemaAlreadyApplied: (sqlite) => columnExists(sqlite, 'source_scan_runs', 'sources_removed'),
+    sql: `
+      ALTER TABLE source_scan_runs ADD COLUMN sources_removed INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 export function runMigrations(): void {

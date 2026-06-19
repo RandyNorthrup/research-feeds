@@ -8,13 +8,20 @@ import { appSettings, favoriteListPillars, favoriteLists, muteRules } from '@/li
 import { getEnv } from '@/lib/config/env';
 import { PILLARS } from '@/lib/pillars/catalog';
 import type { PillarSlug } from '@/lib/pillars/types';
+import {
+  normalizeDailyRefreshTime,
+  normalizeDailyRefreshTimeZone,
+} from '@/lib/scheduler/daily-refresh';
 
 const DEFAULT_FAVORITE_NAME = 'Favorite pillars';
 const MAX_FAVORITE_NAME_LENGTH = 80;
 const MAX_FAVORITE_DESCRIPTION_LENGTH = 240;
 const MAX_MUTE_TERM_LENGTH = 80;
 const EMPTY_COUNT = 0;
+const DAILY_REFRESH_TIME_SETTING_KEY = 'daily_refresh_time';
+const DAILY_REFRESH_TIME_ZONE_SETTING_KEY = 'daily_refresh_time_zone';
 const KEYWORD_FALLBACK_SETTING_KEY = 'keyword_pillar_fallback_enabled';
+const KEYWORD_FALLBACK_OVERRIDE_SETTING_KEY = 'keyword_pillar_fallback_override';
 const OPENAI_API_KEY_SETTING_KEY = 'openai_api_key';
 const OPENAI_API_KEY_TEST_STATUS_SETTING_KEY = 'openai_api_key_test_status';
 const OPENAI_API_KEY_TESTED_AT_SETTING_KEY = 'openai_api_key_tested_at';
@@ -29,6 +36,7 @@ const MAX_OPENAI_TEST_ERROR_LENGTH = 180;
 const OPENAI_API_KEY_TEST_STATUSES = ['never', 'success', 'failed'] as const;
 
 export type OpenAiApiKeyTestStatus = (typeof OPENAI_API_KEY_TEST_STATUSES)[number];
+type KeywordPillarFallbackMode = 'automatic' | 'manual';
 
 export type PreferenceMutationSummary = {
   status: 'success' | 'failed';
@@ -50,7 +58,10 @@ export type MuteRuleSummary = {
 };
 
 export type AppSettingsSummary = {
+  dailyRefreshTime: string;
+  dailyRefreshTimeZone: string;
   keywordPillarFallbackEnabled: boolean;
+  keywordPillarFallbackMode: KeywordPillarFallbackMode;
   openAiApiKeyConfigured: boolean;
   openAiApiKeyStored: boolean;
   openAiApiKeyReady: boolean;
@@ -115,6 +126,41 @@ function currentOpenAiApiKeyTestStatus(): OpenAiApiKeyTestStatus {
   return OPENAI_API_KEY_TEST_STATUSES.includes(value as OpenAiApiKeyTestStatus)
     ? (value as OpenAiApiKeyTestStatus)
     : 'never';
+}
+
+function currentDailyRefreshTime(): string {
+  const storedValue = appSettingValue(DAILY_REFRESH_TIME_SETTING_KEY);
+  return storedValue === null
+    ? getEnv().DAILY_REFRESH_TIME
+    : (normalizeDailyRefreshTime(storedValue) ?? getEnv().DAILY_REFRESH_TIME);
+}
+
+function currentDailyRefreshTimeZone(): string {
+  const storedValue = appSettingValue(DAILY_REFRESH_TIME_ZONE_SETTING_KEY);
+  return storedValue === null
+    ? getEnv().DAILY_REFRESH_TIME_ZONE
+    : (normalizeDailyRefreshTimeZone(storedValue) ?? getEnv().DAILY_REFRESH_TIME_ZONE);
+}
+
+function currentKeywordPillarFallback(openAiApiKeyConfigured: boolean): {
+  enabled: boolean;
+  mode: KeywordPillarFallbackMode;
+} {
+  const hasManualOverride =
+    appSettingValue(KEYWORD_FALLBACK_OVERRIDE_SETTING_KEY) === TRUE_SETTING_VALUE;
+  const storedValue = appSettingValue(KEYWORD_FALLBACK_SETTING_KEY);
+
+  if (hasManualOverride && storedValue !== null) {
+    return {
+      enabled: storedValue === TRUE_SETTING_VALUE,
+      mode: 'manual',
+    };
+  }
+
+  return {
+    enabled: !openAiApiKeyConfigured,
+    mode: 'automatic',
+  };
 }
 
 function isValidOpenAiApiKey(value: string): boolean {
@@ -373,10 +419,13 @@ export function getAppSettings(): AppSettingsSummary {
   const openAiApiKeyStored = appSettingValue(OPENAI_API_KEY_SETTING_KEY) !== null;
   const openAiApiKeyConfigured = openAiApiKeyStored || getEnv().OPENAI_API_KEY !== undefined;
   const openAiApiKeyTestStatus = currentOpenAiApiKeyTestStatus();
+  const keywordPillarFallback = currentKeywordPillarFallback(openAiApiKeyConfigured);
 
   return {
-    keywordPillarFallbackEnabled:
-      appSettingValue(KEYWORD_FALLBACK_SETTING_KEY) === TRUE_SETTING_VALUE,
+    dailyRefreshTime: currentDailyRefreshTime(),
+    dailyRefreshTimeZone: currentDailyRefreshTimeZone(),
+    keywordPillarFallbackEnabled: keywordPillarFallback.enabled,
+    keywordPillarFallbackMode: keywordPillarFallback.mode,
     openAiApiKeyConfigured,
     openAiApiKeyStored,
     openAiApiKeyReady: openAiApiKeyConfigured && openAiApiKeyTestStatus === 'success',
@@ -386,13 +435,49 @@ export function getAppSettings(): AppSettingsSummary {
   };
 }
 
+export function setDailyRefreshSchedule(
+  rawTime: string,
+  rawTimeZone: string,
+): PreferenceMutationSummary {
+  ensurePreferenceSchema();
+  const time = normalizeDailyRefreshTime(rawTime);
+  if (time === null) {
+    return { status: 'failed', message: 'Daily refresh time must use HH:MM 24-hour format.' };
+  }
+
+  const timeZone = normalizeDailyRefreshTimeZone(rawTimeZone);
+  if (timeZone === null) {
+    return { status: 'failed', message: 'Choose a supported time zone.' };
+  }
+
+  const now = new Date().toISOString();
+  upsertAppSetting(DAILY_REFRESH_TIME_SETTING_KEY, time, now);
+  upsertAppSetting(DAILY_REFRESH_TIME_ZONE_SETTING_KEY, timeZone, now);
+
+  return { status: 'success', message: 'Daily refresh schedule saved.' };
+}
+
 export function setKeywordPillarFallbackEnabled(isEnabled: boolean): PreferenceMutationSummary {
   ensurePreferenceSchema();
-  upsertAppSetting(KEYWORD_FALLBACK_SETTING_KEY, booleanSettingValue(isEnabled));
+  const now = new Date().toISOString();
+  upsertAppSetting(KEYWORD_FALLBACK_SETTING_KEY, booleanSettingValue(isEnabled), now);
+  upsertAppSetting(KEYWORD_FALLBACK_OVERRIDE_SETTING_KEY, TRUE_SETTING_VALUE, now);
 
   return {
     status: 'success',
-    message: isEnabled ? 'Keyword fallback enabled.' : 'Keyword fallback disabled.',
+    message: isEnabled
+      ? 'Keyword fallback manual override enabled.'
+      : 'Keyword fallback manual override disabled.',
+  };
+}
+
+export function resetKeywordPillarFallbackToAutomatic(): PreferenceMutationSummary {
+  ensurePreferenceSchema();
+  deleteAppSettings([KEYWORD_FALLBACK_SETTING_KEY, KEYWORD_FALLBACK_OVERRIDE_SETTING_KEY]);
+
+  return {
+    status: 'success',
+    message: 'Keyword fallback automatic mode enabled.',
   };
 }
 

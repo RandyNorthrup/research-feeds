@@ -9,14 +9,18 @@ import { resetEnvForTests } from '@/lib/config/env';
 import { closeDbForTests, getDb } from '@/lib/db/client';
 import {
   appMetrics,
+  aiRuns,
   aiUsageEvents,
   appSettings,
   backupRuns,
   favoriteLists,
+  itemPillars,
+  items,
   muteRules,
   promptVersions,
   restoreRuns,
   sourceQualitySnapshots,
+  sourceScanRuns,
   sourceSuggestions,
   sources,
 } from '@/lib/db/schema';
@@ -28,10 +32,14 @@ import {
   listFavoriteLists,
   listMuteRules,
   recordOpenAiApiKeyTestResult,
+  resetKeywordPillarFallbackToAutomatic,
   saveFavoriteList,
   saveOpenAiApiKey,
+  setDailyRefreshSchedule,
   setKeywordPillarFallbackEnabled,
 } from '@/lib/dashboard/preferences';
+import { getDashboardData } from '@/lib/dashboard/data';
+import { recordFeedback } from '@/lib/dashboard/feedback';
 import { createDatabaseBackup } from '@/lib/maintenance/backup';
 import { verifyLatestBackupRestore } from '@/lib/maintenance/restore';
 import { exportOpml, importOpml, setSourceEnabled, upsertOwnerSource } from '@/lib/sources/manage';
@@ -80,8 +88,45 @@ describe('database seed', () => {
     ).toEqual([]);
     expect(db.select({ id: restoreRuns.id }).from(restoreRuns).all()).toEqual([]);
     expect(db.select({ id: appMetrics.id }).from(appMetrics).all()).toEqual([]);
+    expect(db.select({ id: sourceScanRuns.id }).from(sourceScanRuns).all()).toEqual([]);
     expect(db.select({ key: appSettings.key }).from(appSettings).all()).toEqual([]);
     expect(db.select({ id: sourceSuggestions.id }).from(sourceSuggestions).all()).toEqual([]);
+  });
+
+  it('shows latest real AI run instead of later no-op skipped runs', () => {
+    seedSources();
+    const db = getDb();
+    db.insert(aiRuns)
+      .values({
+        id: 'real-ai-run',
+        startedAt: '2026-06-19T00:00:00.000Z',
+        finishedAt: '2026-06-19T00:00:01.000Z',
+        status: 'success',
+        model: 'gpt-5.4-mini',
+        promptVersion: 'test',
+        itemsAttempted: 1,
+        itemsScored: 1,
+        errorMessage: null,
+      })
+      .run();
+    db.insert(aiRuns)
+      .values({
+        id: 'skipped-ai-run',
+        startedAt: '2026-06-19T00:01:00.000Z',
+        finishedAt: '2026-06-19T00:01:01.000Z',
+        status: 'skipped',
+        model: 'gpt-5.4-mini',
+        promptVersion: 'test',
+        itemsAttempted: 0,
+        itemsScored: 0,
+        errorMessage: 'AI daily item limit reached.',
+      })
+      .run();
+
+    expect(getDashboardData(['software-engineering']).latestAiRun).toMatchObject({
+      status: 'success',
+      itemsScored: 1,
+    });
   });
 
   it('preserves owner-disabled seeded sources across reseeding', () => {
@@ -128,6 +173,126 @@ describe('database seed', () => {
     expect(opml).toContain('https://example.org/rss.xml');
   });
 
+  it('dedupes feed rows before keyword filtering and pagination', () => {
+    seedSources();
+    const sourceId = getDb().select({ id: sources.id }).from(sources).limit(1).get()?.id;
+    if (sourceId === undefined) {
+      throw new Error('Seeded source missing.');
+    }
+
+    const now = new Date().toISOString();
+    for (let index = 0; index < 25; index += 1) {
+      const itemId = `feed-page-fixture-${index}`;
+      getDb()
+        .insert(items)
+        .values({
+          id: itemId,
+          sourceId,
+          title: `Needle feed item ${index}`,
+          url: `https://example.com/feed-page-fixture-${index}`,
+          canonicalUrl: `https://example.com/feed-page-fixture-${index}`,
+          author: null,
+          excerpt: 'Needle pagination fixture.',
+          publishedAt: now,
+          firstSeenAt: now,
+          lastSeenAt: now,
+        })
+        .run();
+      getDb()
+        .insert(itemPillars)
+        .values({
+          itemId,
+          pillarSlug: 'artificial-intelligence',
+          score: 100 - index,
+        })
+        .run();
+
+      if (index === 0) {
+        getDb()
+          .insert(itemPillars)
+          .values({
+            itemId,
+            pillarSlug: 'machine-learning',
+            score: 99,
+          })
+          .run();
+      }
+    }
+
+    const pageOne = getDashboardData(['artificial-intelligence', 'machine-learning'], {
+      includeAiFeatures: false,
+      feedFilters: { page: 1, pageSize: 10, searchKeywords: ['needle'] },
+    });
+    const pageTwo = getDashboardData(['artificial-intelligence', 'machine-learning'], {
+      includeAiFeatures: false,
+      feedFilters: { page: 2, pageSize: 10, searchKeywords: ['needle'] },
+    });
+    const pageThree = getDashboardData(['artificial-intelligence', 'machine-learning'], {
+      includeAiFeatures: false,
+      feedFilters: { page: 3, pageSize: 10, searchKeywords: ['needle'] },
+    });
+    const allIds = [...pageOne.items, ...pageTwo.items, ...pageThree.items].map((item) => item.id);
+
+    expect(pageOne.feedPagination.totalItems).toBe(25);
+    expect(pageOne.items).toHaveLength(10);
+    expect(pageTwo.items).toHaveLength(10);
+    expect(pageThree.items).toHaveLength(5);
+    expect(new Set(allIds).size).toBe(allIds.length);
+    expect(pageOne.items[0]?.pillarSlugs).toEqual(['artificial-intelligence', 'machine-learning']);
+  });
+
+  it('filters and paginates saved items with feed filter options', () => {
+    seedSources();
+    const sourceId = getDb().select({ id: sources.id }).from(sources).limit(1).get()?.id;
+    if (sourceId === undefined) {
+      throw new Error('Seeded source missing.');
+    }
+
+    const now = new Date().toISOString();
+    for (let index = 0; index < 12; index += 1) {
+      const itemId = `saved-page-fixture-${index}`;
+      getDb()
+        .insert(items)
+        .values({
+          id: itemId,
+          sourceId,
+          title: `Saved needle item ${index}`,
+          url: `https://example.com/saved-page-fixture-${index}`,
+          canonicalUrl: `https://example.com/saved-page-fixture-${index}`,
+          author: null,
+          excerpt: 'Saved needle pagination fixture.',
+          publishedAt: now,
+          firstSeenAt: now,
+          lastSeenAt: now,
+        })
+        .run();
+      getDb()
+        .insert(itemPillars)
+        .values({
+          itemId,
+          pillarSlug: 'artificial-intelligence',
+          score: 100 - index,
+        })
+        .run();
+      recordFeedback(itemId, 'save');
+    }
+
+    const pageOne = getDashboardData(['artificial-intelligence'], {
+      includeAiFeatures: false,
+      feedFilters: { page: 1, pageSize: 10, searchKeywords: ['saved needle'] },
+    });
+    const pageTwo = getDashboardData(['artificial-intelligence'], {
+      includeAiFeatures: false,
+      feedFilters: { page: 2, pageSize: 10, searchKeywords: ['saved needle'] },
+    });
+
+    expect(pageOne.savedTotalItems).toBe(12);
+    expect(pageOne.savedPagination.totalItems).toBe(12);
+    expect(pageOne.savedPagination.totalPages).toBe(2);
+    expect(pageOne.savedItems).toHaveLength(10);
+    expect(pageTwo.savedItems).toHaveLength(2);
+  });
+
   it('persists favorite lists and mute rules', () => {
     seedSources();
     expect(
@@ -144,20 +309,33 @@ describe('database seed', () => {
 
     expect(addMuteRule('Spoiler').status).toBe('success');
     expect(listMuteRules()[0]?.term).toBe('spoiler');
-    expect(getAppSettings().keywordPillarFallbackEnabled).toBe(false);
+    expect(getAppSettings().dailyRefreshTime).toBe('06:00');
+    expect(getAppSettings().dailyRefreshTimeZone).toBe('America/Los_Angeles');
+    expect(setDailyRefreshSchedule('21:30', 'America/New_York').status).toBe('success');
+    expect(getAppSettings().dailyRefreshTime).toBe('21:30');
+    expect(getAppSettings().dailyRefreshTimeZone).toBe('America/New_York');
+    expect(setDailyRefreshSchedule('24:00', 'America/New_York').status).toBe('failed');
     expect(getAppSettings().openAiApiKeyConfigured).toBe(false);
     expect(getAppSettings().openAiApiKeyReady).toBe(false);
-    expect(setKeywordPillarFallbackEnabled(true).status).toBe('success');
     expect(getAppSettings().keywordPillarFallbackEnabled).toBe(true);
+    expect(getAppSettings().keywordPillarFallbackMode).toBe('automatic');
+    expect(setKeywordPillarFallbackEnabled(false).status).toBe('success');
+    expect(getAppSettings().keywordPillarFallbackEnabled).toBe(false);
+    expect(getAppSettings().keywordPillarFallbackMode).toBe('manual');
+    expect(resetKeywordPillarFallbackToAutomatic().status).toBe('success');
+    expect(getAppSettings().keywordPillarFallbackEnabled).toBe(true);
+    expect(getAppSettings().keywordPillarFallbackMode).toBe('automatic');
     expect(saveOpenAiApiKey('not-a-key').status).toBe('failed');
     expect(saveOpenAiApiKey('sk-test-valid-local-key-123456').status).toBe('success');
     expect(getAppSettings().openAiApiKeyConfigured).toBe(true);
     expect(getAppSettings().openAiApiKeyReady).toBe(false);
+    expect(getAppSettings().keywordPillarFallbackEnabled).toBe(false);
     expect(recordOpenAiApiKeyTestResult('success', null).status).toBe('success');
     expect(getAppSettings().openAiApiKeyReady).toBe(true);
     expect(clearStoredOpenAiApiKey().status).toBe('success');
     expect(getAppSettings().openAiApiKeyConfigured).toBe(false);
     expect(getAppSettings().openAiApiKeyReady).toBe(false);
+    expect(getAppSettings().keywordPillarFallbackEnabled).toBe(true);
   });
 
   it('creates a SQLite backup and verifies restore integrity', () => {
