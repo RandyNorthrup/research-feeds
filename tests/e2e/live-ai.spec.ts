@@ -11,7 +11,7 @@ const LIVE_E2E_ENABLED = process.env.LIVE_E2E === 'true' && Boolean(process.env.
 const MIN_LIVE_ITEMS = 1;
 const LIVE_TEST_TIMEOUT_MS = 120_000;
 const LIVE_REQUEST_TIMEOUT_MS = 90_000;
-const E2E_DATABASE_PATH = 'test-results/e2e-runtime/in-the-know.db';
+const E2E_DATABASE_PATH = 'test-results/e2e-runtime/research-feeds.db';
 const SUMMARY_PILLAR = 'software-engineering';
 const SUMMARY_ARTICLE_URL = 'https://www.rfc-editor.org/rfc/rfc9110.html';
 const FIXTURE_PILLAR_SCORE = 1_000;
@@ -45,7 +45,7 @@ function seedSummaryFixture() {
     name: `RFC Editor E2E ${timestamp}`,
     url: sourceUrl,
     homepageUrl: 'https://www.rfc-editor.org',
-    description: 'E2E public article source for live AI summary testing.',
+    description: 'E2E official article source for live AI summary testing.',
     pillarSlugs: [SUMMARY_PILLAR],
   });
   const sourceId = getDb()
@@ -83,7 +83,7 @@ function seedSummaryFixture() {
   return { itemId, title };
 }
 
-test('curates a seeded public article item with OpenAI', async ({ request }) => {
+test('curates a seeded official article item with OpenAI', async ({ request }) => {
   await verifyOpenAiKey(request);
   const fixture = seedSummaryFixture();
 
@@ -105,7 +105,7 @@ test('curates a seeded public article item with OpenAI', async ({ request }) => 
   expect(score?.itemId).toBe(fixture.itemId);
 });
 
-test('summarizes a public article with OpenAI', async ({ page, request }) => {
+test('summarizes an official article with OpenAI', async ({ page, request }) => {
   await verifyOpenAiKey(request);
   const fixture = seedSummaryFixture();
   await page.goto(`/?pillars=${SUMMARY_PILLAR}`);

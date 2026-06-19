@@ -78,7 +78,7 @@ function insertFailingSource({
 
 describe('weekly source scan suggestions', () => {
   beforeEach(() => {
-    tempDir = mkdtempSync(path.join(os.tmpdir(), 'in-the-know-source-scan-'));
+    tempDir = mkdtempSync(path.join(os.tmpdir(), 'research-feeds-source-scan-'));
     vi.stubEnv('DATABASE_PATH', path.join(tempDir, 'test.db'));
     resetEnvForTests();
     vi.stubGlobal(
@@ -123,9 +123,9 @@ describe('weekly source scan suggestions', () => {
     });
   });
 
-  it('pauses public sources and removes owner-managed sources after repeated AI-assessed failures', () => {
+  it('pauses seeded official sources and removes owner-managed sources after repeated AI-assessed failures', () => {
     insertFailingSource({
-      sourceId: 'public-repeated-failure',
+      sourceId: 'official-repeated-failure',
       isUserManaged: false,
       consecutiveFailures: REPEATED_FAILURES,
     });
@@ -137,7 +137,7 @@ describe('weekly source scan suggestions', () => {
 
     const removed = applySourceScanRemovals([
       {
-        source_id: 'public-repeated-failure',
+        source_id: 'official-repeated-failure',
         reason: 'Repeated local failures and unstable upstream feed.',
       },
       {
@@ -145,10 +145,10 @@ describe('weekly source scan suggestions', () => {
         reason: 'Repeated local failures and unstable upstream feed.',
       },
     ]);
-    const publicSource = getDb()
+    const officialSource = getDb()
       .select({ isEnabled: sources.isEnabled })
       .from(sources)
-      .where(eq(sources.id, 'public-repeated-failure'))
+      .where(eq(sources.id, 'official-repeated-failure'))
       .get();
     const ownerSource = getDb()
       .select({ id: sources.id })
@@ -157,7 +157,7 @@ describe('weekly source scan suggestions', () => {
       .get();
 
     expect(removed).toBe(2);
-    expect(publicSource?.isEnabled).toBe(false);
+    expect(officialSource?.isEnabled).toBe(false);
     expect(ownerSource).toBeUndefined();
   });
 

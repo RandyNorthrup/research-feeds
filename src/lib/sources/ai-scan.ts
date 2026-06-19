@@ -16,7 +16,7 @@ import { PILLARS } from '@/lib/pillars/catalog';
 import type { PillarSlug } from '@/lib/pillars/types';
 import { discoverFeeds } from '@/lib/sources/discovery';
 import { seedSources } from '@/lib/sources/seed';
-import { validatePublicFeedUrl } from '@/lib/sources/validation';
+import { validateOfficialSourceUrl } from '@/lib/sources/validation';
 
 const PROMPT_VERSION = 'weekly-source-discovery-v1';
 const OPENAI_KEY_NOT_READY_MESSAGE =
@@ -155,7 +155,7 @@ function failingSourcesForPrompt(): readonly FailingSourceForPrompt[] {
 
 function buildSourceScanPrompt(maxCandidates: number): string {
   return JSON.stringify({
-    task: 'Find high-signal public RSS or Atom feeds that should be suggested for this personal intelligence dashboard.',
+    task: 'Find high-signal official scholarly APIs, journal feeds, preprint feeds, and professional publication sources that should be suggested for this research dashboard.',
     prompt_version: PROMPT_VERSION,
     max_candidates: maxCandidates,
     available_areas_of_interest: PILLARS.map((pillar) => ({
@@ -167,12 +167,13 @@ function buildSourceScanPrompt(maxCandidates: number): string {
     existing_sources: existingSourcesForPrompt(),
     failing_sources: failingSourcesForPrompt(),
     requirements: [
-      'Return only feeds that are public RSS or Atom URLs owned by the publisher or clearly exposed by the publisher.',
-      'Do not force coverage. If a candidate is weak, stale, duplicate, or probably not a feed, omit it.',
-      'Prefer official blogs, standards bodies, research labs, engineering blogs, government/science agencies, major publications, and expert publications.',
-      'Avoid Reddit, generic social firehoses, content farms, scraped mirrors, newsletters with no feed, and private or paywalled-only feeds.',
-      'Map each feed to one to three precise areas of interest. Prefer specific areas over broad catchalls.',
-      'Use evidence_url for the page proving the feed or publisher relevance. Do not invent feed URLs.',
+      'Prefer official APIs and metadata indexes when they expose stable literature records: PubMed, Europe PMC, Crossref, OpenAlex, DataCite, arXiv, bioRxiv, medRxiv, ClinicalTrials.gov, IEEE Xplore, and equivalent official services.',
+      'Use RSS or Atom only for official journal, society, agency report, or preprint table-of-contents feeds when a better API is not available.',
+      'Return only source URLs owned by the publisher, repository, society, government body, or official scholarly index.',
+      'Do not force coverage. If a candidate is weak, stale, duplicate, unofficial, or probably not a source endpoint, omit it.',
+      'Avoid Reddit, generic social firehoses, consumer news, magazines, personal blogs, content farms, scraped mirrors, newsletters with no official endpoint, and private or paywalled-only feeds.',
+      'Map each source to one to three precise research disciplines. Prefer specific disciplines over broad catchalls.',
+      'Use evidence_url for the page proving the official source endpoint or publisher relevance. Do not invent URLs.',
     ],
     removal_policy: [
       'Assess only the provided failing_sources for removal. Never invent source IDs.',
@@ -199,7 +200,7 @@ function responseInput(maxCandidates: number): ResponseCreateParamsNonStreaming 
       {
         role: 'system',
         content:
-          'You are a conservative source-discovery analyst. Suggest only real public feeds likely to stay useful. Return strict JSON only.',
+          'You are a conservative scholarly-source discovery analyst. Suggest only real official APIs or publication feeds likely to stay useful. Return strict JSON only.',
       },
       {
         role: 'user',
@@ -332,7 +333,10 @@ function sourceExists(feedUrl: string): boolean {
 
 async function validateCandidateFeed(candidate: SourceScanCandidate): Promise<ResolvedCandidate> {
   const candidateUrls = new Map<string, string>();
-  candidateUrls.set(validatePublicFeedUrl(candidate.feed_url).toString(), 'AI-provided feed URL');
+  candidateUrls.set(
+    validateOfficialSourceUrl(candidate.feed_url).toString(),
+    'AI-provided feed URL',
+  );
 
   try {
     const discovered = await discoverFeeds(candidate.homepage_url);
@@ -343,7 +347,7 @@ async function validateCandidateFeed(candidate: SourceScanCandidate): Promise<Re
     // Direct feed validation can still succeed. Discovery is a fallback, not a hard gate.
   }
 
-  let lastError = 'No public feed candidate could be validated.';
+  let lastError = 'No official research source candidate could be validated.';
   for (const [feedUrl, source] of candidateUrls.entries()) {
     try {
       const items = await fetchFeedSource({

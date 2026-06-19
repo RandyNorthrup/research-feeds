@@ -29,7 +29,7 @@ const replaceExisting = process.argv.includes('--replace');
 
 if (backupPath === null || targetPath === null) {
   console.error(
-    'Usage: node scripts/restore-backup.mjs --backup=/path/backup.db --target=/path/in-the-know.db [--replace]',
+    'Usage: node scripts/restore-backup.mjs --backup=/path/backup.db --target=/path/research-feeds.db [--replace]',
   );
   process.exit(EXIT_USAGE);
 }

@@ -2,14 +2,14 @@ services:
   web:
     build:
       context: .
-    image: in-the-know:latest
-    container_name: in-the-know
+    image: research-feeds:latest
+    container_name: research-feeds
     restart: unless-stopped
     environment:
       NODE_ENV: production
       PORT: '3000'
       LOG_LEVEL: info
-      DATABASE_PATH: ./data/in-the-know.db
+      DATABASE_PATH: ./data/research-feeds.db
       BACKUP_DIR: ./backups
       BACKUP_RETENTION_DAYS: '30'
       DAILY_REFRESH_TIME: '06:00'
@@ -21,12 +21,12 @@ services:
       SOURCE_SCAN_MAX_CANDIDATES: '12'
       RETENTION_DAYS: '30'
     ports:
-      - '127.0.0.1:3000:3000'
+      - '127.0.0.1:${APP_HOST_PORT:-3000}:3000'
     volumes:
       # Persistent local database and backup volumes.
-      - in_the_know_data:/app/data
-      - in_the_know_backups:/app/backups
+      - research_feeds_data:/app/data
+      - research_feeds_backups:/app/backups
 
 volumes:
-  in_the_know_data:
-  in_the_know_backups:
+  research_feeds_data:
+  research_feeds_backups:

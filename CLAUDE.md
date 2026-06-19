@@ -5,11 +5,11 @@ Project-local guidance for Claude Code. The authoritative contributor rules are 
 
 ## Product
 
-In The Know is a personal home-desktop Docker curation dashboard. It pulls public RSS/Atom-style sources for topic pillars, stores items in SQLite, and presents a private interest feed.
+Research Feeds is a local curation dashboard for official research publications, journals, preprints, scholarly APIs, and professional source endpoints. It stores items in SQLite and presents a private research feed by discipline.
 
 Current stack: Next.js 16, React 19, TypeScript 6 strict mode, Node 24, SQLite, Docker, Vitest, Playwright, and Lighthouse.
 
-Current app: public-feed ingestion, dashboard, source health, source quality, feedback, favorites, mute rules, OPML import/export, feed discovery, source suggestions, Docker worker, optional OpenAI pillar classification and article TLDR summaries, backup, restore verification, metrics, and nonce CSP.
+Current app: official source ingestion, adapter-based APIs/feeds, dashboard, source health, source quality, feedback, favorites, mute rules, OPML import/export, endpoint discovery, source suggestions, Docker worker, optional OpenAI discipline classification and article TLDR summaries, backup, restore verification, metrics, and nonce CSP.
 
 ## Communication
 

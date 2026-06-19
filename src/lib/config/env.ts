@@ -15,7 +15,7 @@ const NODE_ENVS = ['development', 'test', 'production'] as const;
 const DEFAULT_PORT = 3000;
 const MIN_PORT = 1;
 const MAX_PORT = 65_535;
-const DEFAULT_DATABASE_PATH = './data/in-the-know.db';
+const DEFAULT_DATABASE_PATH = './data/research-feeds.db';
 const DEFAULT_RETENTION_DAYS = 30;
 const MIN_RETENTION_DAYS = 1;
 const MAX_RETENTION_DAYS = 365;
@@ -24,6 +24,7 @@ const DEFAULT_BACKUP_RETENTION_DAYS = 30;
 const MIN_BACKUP_RETENTION_DAYS = 1;
 const MAX_BACKUP_RETENTION_DAYS = 3_650;
 const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
+const DEFAULT_OPENAI_SUMMARY_MODEL = 'gpt-5.5';
 const DEFAULT_SOURCE_SCAN_MODEL = 'gpt-5.5';
 const DEFAULT_SOURCE_SCAN_REASONING_EFFORT = 'high';
 const DEFAULT_SOURCE_SCAN_DAY = 'sunday';
@@ -88,6 +89,7 @@ const envSchema = z.object({
     .default(DEFAULT_BACKUP_RETENTION_DAYS),
   OPENAI_API_KEY: OPTIONAL_TEXT,
   OPENAI_MODEL: z.string().trim().min(1).default(DEFAULT_OPENAI_MODEL),
+  OPENAI_SUMMARY_MODEL: z.string().trim().min(1).default(DEFAULT_OPENAI_SUMMARY_MODEL),
   SOURCE_SCAN_MODEL: z.string().trim().min(1).default(DEFAULT_SOURCE_SCAN_MODEL),
   SOURCE_SCAN_REASONING_EFFORT: z
     .enum(SOURCE_SCAN_REASONING_EFFORTS)

@@ -1,37 +1,33 @@
 /**
- * Top-level groupings used to organize pillars in the UI. Order here is the
- * canonical display order.
+ * Top-level groupings used to organize research disciplines in the UI. Order
+ * here is the canonical display order.
  */
 export const PILLAR_CATEGORIES = [
-  'Technology',
-  'Software & Engineering',
-  'Business & Industry',
-  'Science',
-  'Health & Wellness',
-  'Personal Growth',
-  'Finance & Markets',
-  'Society & Culture',
-  'Creative & Media',
-  'Lifestyle',
+  'Scientific Foundations',
+  'Life Sciences',
+  'Medicine & Public Health',
+  'Engineering & Applied Science',
+  'Chemistry & Materials',
+  'Environment & Earth Systems',
 ] as const;
 
 type PillarCategory = (typeof PILLAR_CATEGORIES)[number];
 
 /**
- * A topic "pillar" the curation engine can pull content for.
+ * A research discipline the curation engine can pull official publications for.
  *
- * `keywords` drives no-AI classification in the ingestion engine (Milestone 2):
- * when a source feed spans multiple topics, items are tagged to a pillar by
- * keyword match rather than by calling a model.
+ * `keywords` drives no-AI classification in the ingestion engine: when a source
+ * feed spans multiple disciplines, items are tagged to a pillar by keyword match
+ * rather than by calling a model.
  */
 export interface Pillar {
   /** Stable, URL-safe identifier. Never reused or renamed. */
   readonly slug: string;
   /** Human-readable display name. */
   readonly name: string;
-  /** Category this pillar belongs to. */
+  /** Category this discipline belongs to. */
   readonly category: PillarCategory;
-  /** One-line description of what content this pillar curates. */
+  /** One-line description of what publication content this discipline curates. */
   readonly description: string;
   /** Lower-cased terms used for keyword-based tagging (non-empty). */
   readonly keywords: readonly string[];

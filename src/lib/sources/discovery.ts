@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 
-import { validatePublicFeedUrl } from '@/lib/sources/validation';
+import { validateOfficialSourceUrl } from '@/lib/sources/validation';
 
 const DISCOVERY_TIMEOUT_MS = 15_000;
 const MAX_HTML_BYTES = 1_000_000;
@@ -57,7 +57,7 @@ async function fetchHtml(url: URL): Promise<string> {
 }
 
 export async function discoverFeeds(rawUrl: string): Promise<readonly DiscoveredFeed[]> {
-  const pageUrl = validatePublicFeedUrl(rawUrl);
+  const pageUrl = validateOfficialSourceUrl(rawUrl);
   const html = await fetchHtml(pageUrl);
   const $ = cheerio.load(html);
   const feeds = new Map<string, DiscoveredFeed>();
@@ -71,7 +71,7 @@ export async function discoverFeeds(rawUrl: string): Promise<readonly Discovered
     }
 
     try {
-      const feedUrl = validatePublicFeedUrl(new URL(href, pageUrl).toString()).toString();
+      const feedUrl = validateOfficialSourceUrl(new URL(href, pageUrl).toString()).toString();
       feeds.set(feedUrl, {
         title: $(element).attr('title')?.trim() || $('title').first().text().trim() || feedUrl,
         url: feedUrl,

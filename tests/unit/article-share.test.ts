@@ -21,9 +21,9 @@ describe('article share email', () => {
       },
     });
 
-    expect(email.subject).toBe('In The Know: Shareable Article');
+    expect(email.subject).toBe('Research Feeds: Shareable Article');
     expect(email.mailtoHref).toContain('mailto:?subject=');
-    expect(email.body).toBe(`In The Know
+    expect(email.body).toBe(`Research Feeds
 
 Example Source
 Shareable Article

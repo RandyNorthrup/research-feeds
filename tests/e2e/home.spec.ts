@@ -15,7 +15,7 @@ import {
 import { recordFeedback } from '@/lib/dashboard/feedback';
 import { upsertOwnerSource } from '@/lib/sources/manage';
 
-const E2E_DATABASE_PATH = path.resolve('test-results/e2e-runtime/in-the-know.db');
+const E2E_DATABASE_PATH = path.resolve('test-results/e2e-runtime/research-feeds.db');
 const FIXTURE_PILLAR = 'artificial-intelligence';
 const SECONDARY_FIXTURE_PILLAR = 'science-general';
 const STICKY_GEOMETRY_TOLERANCE_PX = 2;
@@ -219,8 +219,8 @@ test('home page renders the dashboard shell', async ({ page }) => {
   resetKeywordPillarFallbackToAutomatic();
   await page.goto('/');
 
-  await expect(page.getByRole('heading', { level: 1, name: 'In The Know' })).toBeVisible();
-  await expect(page.getByText(/organized by areas of interest/i)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Research Feeds' })).toBeVisible();
+  await expect(page.getByText(/official research publications/i)).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Areas of Interest' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Curated Feed' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Saved For Later/ })).toBeVisible();
@@ -553,7 +553,9 @@ test('feed filters support page size, keyword chips, and pagination', async ({ p
   expect(exportHref).toContain('itemId=e2e-page-');
   const exportResponse = await request.get(exportHref ?? '');
   expect(exportResponse.ok()).toBeTruthy();
-  expect(exportResponse.headers()['content-disposition']).toContain('in-the-know-e2e-page-fixture');
+  expect(exportResponse.headers()['content-disposition']).toContain(
+    'research-feeds-e2e-page-fixture',
+  );
   const exportedItem = await exportResponse.text();
   expect(exportedItem).toContain('E2E page fixture needle 0');
   expect(exportedItem).toContain('https://example.com/e2e-page-item-');
@@ -708,41 +710,47 @@ test('keyword fallback checkbox saves without duplicate action buttons', async (
 test('pillar checkboxes update the selected feed scope', async ({ page }) => {
   await page.goto('/');
 
-  const technologySummary = page.getByText('Technology');
+  const engineeringSummary = page.getByText('Engineering & Applied Science');
   const artificialIntelligence = page.getByRole('checkbox', {
     name: 'Artificial Intelligence',
   });
-  const cloudComputing = page.getByRole('checkbox', { name: 'Cloud Computing' });
+  const robotics = page.getByRole('checkbox', { name: 'Robotics, Automation & Control' });
 
   await expect(artificialIntelligence).toBeChecked();
-  await expect(cloudComputing).not.toBeChecked();
+  await expect(robotics).not.toBeChecked();
 
-  await cloudComputing.check();
-  await expect(page).toHaveURL(/pillars=.*cloud-computing/);
+  await robotics.check();
+  await expect(page).toHaveURL(/pillars=.*robotics-automation/);
   await expect(page.getByText('Showing 9 areas of interest')).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Cloud Computing' })).toBeChecked();
+  await expect(
+    page.getByRole('checkbox', { name: 'Robotics, Automation & Control' }),
+  ).toBeChecked();
 
   await page.getByRole('link', { exact: true, name: 'Select all' }).click();
-  await expect(page.getByText('Showing 71 areas of interest')).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Cloud Computing' })).toBeChecked();
+  await expect(page.getByText('Showing 35 areas of interest')).toBeVisible();
+  await expect(
+    page.getByRole('checkbox', { name: 'Robotics, Automation & Control' }),
+  ).toBeChecked();
 
   await page.getByRole('link', { exact: true, name: 'Clear all' }).click();
   await expect(page).toHaveURL(/pillars=none/);
   await expect(page.getByText('Showing 0 areas of interest')).toBeVisible();
-  await technologySummary.click();
+  await engineeringSummary.click();
   await expect(page.getByRole('checkbox', { name: 'Artificial Intelligence' })).not.toBeChecked();
 
   await page.goto('/');
   await expect(page.getByRole('checkbox', { name: 'Artificial Intelligence' })).toBeChecked();
-  await page.getByRole('checkbox', { name: 'Cloud Computing' }).check();
+  await page.getByRole('checkbox', { name: 'Robotics, Automation & Control' }).check();
   await page.getByRole('checkbox', { name: 'Artificial Intelligence' }).uncheck();
   await expect
     .poll(() => new URL(page.url()).searchParams.get('pillars') ?? '')
     .not.toContain('artificial-intelligence');
   await expect(page.getByRole('checkbox', { name: 'Artificial Intelligence' })).not.toBeChecked();
 
-  await technologySummary.click();
-  await expect(page.getByRole('checkbox', { name: 'Cloud Computing' })).not.toBeVisible();
+  await engineeringSummary.click();
+  await expect(
+    page.getByRole('checkbox', { name: 'Robotics, Automation & Control' }),
+  ).not.toBeVisible();
 });
 
 test('save moves fixture items without leaving the feed', async ({ page }) => {

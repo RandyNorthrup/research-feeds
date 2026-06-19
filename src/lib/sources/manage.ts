@@ -10,9 +10,9 @@ import { PILLARS } from '@/lib/pillars/catalog';
 import type { PillarSlug } from '@/lib/pillars/types';
 import type { SourceKind } from '@/lib/sources/catalog';
 import { seedSources } from '@/lib/sources/seed';
-import { validatePublicFeedUrl } from '@/lib/sources/validation';
+import { validateOfficialSourceUrl } from '@/lib/sources/validation';
 
-const DEFAULT_DESCRIPTION = 'Owner-managed public feed.';
+const DEFAULT_DESCRIPTION = 'Owner-managed official research source.';
 const DEFAULT_SOURCE_KIND: SourceKind = 'rss';
 const FEED_TEST_ITEM_LIMIT = 30;
 const MAX_SOURCE_NAME_LENGTH = 120;
@@ -64,36 +64,30 @@ function validPillarSlugs(slugs: readonly string[]): readonly PillarSlug[] {
     return filtered;
   }
 
-  return ['software-engineering'];
+  return ['science-general'];
 }
 
 function inferSourceKind(url: URL): SourceKind {
   const hostname = url.hostname.toLowerCase();
-  if (hostname.includes('reddit.com') && url.pathname.endsWith('.rss')) {
-    return 'reddit';
-  }
-
-  if (hostname === 'bsky.app' && url.pathname.endsWith('/rss')) {
-    return 'bluesky';
-  }
-
   if (hostname === 'rss.arxiv.org') {
     return 'arxiv';
   }
 
-  if (hostname.includes('youtube.com')) {
-    return 'youtube';
+  if (hostname === 'api.biorxiv.org' && url.pathname.includes('/details/medrxiv/')) {
+    return 'medrxiv';
   }
 
-  if (hostname.includes('github.com')) {
-    return 'github';
+  if (hostname === 'api.biorxiv.org') {
+    return 'biorxiv';
   }
 
-  if (hostname === 'news.ycombinator.com') {
-    return 'hacker-news';
+  if (hostname === 'api.medrxiv.org') {
+    return 'medrxiv';
   }
 
-  return url.pathname.endsWith('.atom') ? 'atom' : DEFAULT_SOURCE_KIND;
+  return url.pathname.endsWith('.atom') || url.pathname.endsWith('/atom')
+    ? 'atom'
+    : DEFAULT_SOURCE_KIND;
 }
 
 function replaceSourcePillars(sourceId: string, pillarSlugs: readonly string[]): void {
@@ -107,7 +101,7 @@ function replaceSourcePillars(sourceId: string, pillarSlugs: readonly string[]):
 
 export function upsertOwnerSource(input: SourceInput): SourceMutationSummary {
   seedSources();
-  const parsedUrl = validatePublicFeedUrl(input.url);
+  const parsedUrl = validateOfficialSourceUrl(input.url);
   const now = new Date().toISOString();
   const url = parsedUrl.toString();
   const name = normalizeText(input.name, parsedUrl.hostname, MAX_SOURCE_NAME_LENGTH);
@@ -356,7 +350,7 @@ export function exportOpml(): string {
     opml: {
       version: '2.0',
       head: {
-        title: 'In The Know Sources',
+        title: 'Research Feeds Sources',
       },
       body: {
         outline: rows.map((source) => ({

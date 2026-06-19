@@ -1,1 +1,1 @@
-export const ITEM_SAVED_EVENT = 'in-the-know:item-saved';
+export const ITEM_SAVED_EVENT = 'research-feeds:item-saved';

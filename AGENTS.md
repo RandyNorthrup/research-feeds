@@ -1,4 +1,4 @@
-# Agent & Contributor Guide — In The Know
+# Agent & Contributor Guide — Research Feeds
 
 Rules for any human or AI agent working in this repo. These are **non-negotiable**.
 Current product state and certification live in [PLAN.md](PLAN.md); applied changes live in

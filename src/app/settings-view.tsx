@@ -299,7 +299,7 @@ export function SettingsView({
             <input type="hidden" name="returnView" value={SETTINGS_VIEW} />
             <div className="field-label-row">
               <h4>Weekly AI Source Scan</h4>
-              <Tooltip label="Runs GPT-5.5 with high reasoning and web search to find public feeds, validate suggestions, and assess repeated-failure sources for guarded removal." />
+              <Tooltip label="Runs GPT-5.5 with high reasoning and web search to find official research source endpoints, validate suggestions, and assess repeated-failure sources for guarded removal." />
             </div>
             <p className="muted">
               Scheduled weekly in Docker. Manual runs create reviewable suggestions and pause or
@@ -351,7 +351,7 @@ export function SettingsView({
               <FormField
                 htmlFor="discoverWebsiteUrl"
                 label="Find feeds"
-                tooltip="Checks a public website for RSS or Atom feed links without saving them."
+                tooltip="Checks an official publisher, society, agency, or repository page for source endpoints without saving them."
               >
                 <input id="discoverWebsiteUrl" name="url" placeholder="https://example.com" />
               </FormField>
@@ -365,7 +365,7 @@ export function SettingsView({
               <FormField
                 htmlFor="suggestWebsiteUrl"
                 label="Suggest feeds"
-                tooltip="Creates reviewable feed suggestions from a public website and selected areas of interest."
+                tooltip="Creates reviewable source suggestions from an official publication page and selected disciplines."
               >
                 <input id="suggestWebsiteUrl" name="websiteUrl" placeholder="https://example.com" />
               </FormField>

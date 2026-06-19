@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-const TOAST_SCROLL_STORAGE_KEY = 'in-the-know:toast-scroll-y';
+const TOAST_SCROLL_STORAGE_KEY = 'research-feeds:toast-scroll-y';
 const TOAST_QUERY_PARAMS = [
   'ai',
   'feedback',

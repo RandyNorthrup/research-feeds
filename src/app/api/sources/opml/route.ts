@@ -4,7 +4,7 @@ import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 import { exportOpml, importOpml } from '@/lib/sources/manage';
 
 const REDIRECT_STATUS = 303;
-const OPML_FILENAME = 'in-the-know-sources.opml';
+const OPML_FILENAME = 'research-feeds-sources.opml';
 
 function formPillars(formData: FormData): readonly string[] {
   return formData

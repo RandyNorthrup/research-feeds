@@ -1,29 +1,33 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { parseRetryAfterMs } from '@/lib/ingestion/feed-adapter';
+import { fetchFeedSource, parseRetryAfterMs } from '@/lib/ingestion/feed-adapter';
 import { canonicalizeUrl, excerptFrom, scorePillars } from '@/lib/ingestion/normalize';
-import { SourceUrlValidationError, validatePublicFeedUrl } from '@/lib/sources/validation';
+import { SourceUrlValidationError, validateOfficialSourceUrl } from '@/lib/sources/validation';
 
 const SOURCE_PILLAR_SCORE = 100;
 
-describe('feed URL validation', () => {
-  it('accepts public https feed URLs', () => {
-    expect(validatePublicFeedUrl('https://www.reddit.com/r/programming/.rss').hostname).toBe(
-      'www.reddit.com',
+describe('source URL validation', () => {
+  it('accepts official https source URLs', () => {
+    expect(validateOfficialSourceUrl('https://journals.plos.org/plosone/feed/atom').hostname).toBe(
+      'journals.plos.org',
     );
   });
 
   it('rejects localhost and private addresses', () => {
-    expect(() => validatePublicFeedUrl('http://localhost/feed.xml')).toThrow(
+    expect(() => validateOfficialSourceUrl('http://localhost/feed.xml')).toThrow(
       SourceUrlValidationError,
     );
-    expect(() => validatePublicFeedUrl('http://192.168.1.10/feed.xml')).toThrow(
+    expect(() => validateOfficialSourceUrl('http://192.168.1.10/feed.xml')).toThrow(
       SourceUrlValidationError,
     );
   });
 });
 
 describe('item normalization', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('removes tracking params from canonical URLs', () => {
     expect(canonicalizeUrl('https://example.com/post?utm_source=test&b=2&a=1#top')).toBe(
       'https://example.com/post?a=1&b=2',
@@ -47,13 +51,56 @@ describe('item normalization', () => {
   it('can add keyword fallback pillars when the setting is enabled', () => {
     const scores = scorePillars(
       ['software-engineering'],
-      'New TypeScript framework',
-      'Architecture and code quality notes',
+      'New neural network model',
+      'Training dataset and evaluation notes',
       { keywordFallbackEnabled: true },
     );
 
     expect(scores.map((score) => score.pillarSlug)).toContain('software-engineering');
-    expect(scores.map((score) => score.pillarSlug)).toContain('web-development');
+    expect(scores.map((score) => score.pillarSlug)).toContain('machine-learning');
+  });
+
+  it('normalizes official bioRxiv API records into research items', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            collection: [
+              {
+                title: 'Synthetic biology assay for microbial control',
+                doi: '10.1101/2026.06.18.123456',
+                version: '2',
+                authors: 'Doe J; Roe R',
+                date: '2026-06-18',
+                abstract: '<p>Preprint abstract with assay details.</p>',
+                category: 'synthetic biology',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      ),
+    );
+
+    const items = await fetchFeedSource({
+      id: 'biorxiv-latest-api',
+      name: 'bioRxiv API - Recent Preprints',
+      url: 'https://api.biorxiv.org/details/biorxiv/30d/0/json',
+      kind: 'biorxiv',
+      pillarSlugs: ['biology-biotech'],
+    });
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      sourceId: 'biorxiv-latest-api',
+      title: 'Synthetic biology assay for microbial control',
+      url: 'https://www.biorxiv.org/content/10.1101/2026.06.18.123456v2',
+      author: 'Doe J; Roe R',
+      excerpt: 'Preprint abstract with assay details.',
+      publishedAt: '2026-06-18T00:00:00.000Z',
+    });
+    expect(items[0]?.pillarScores.map((score) => score.pillarSlug)).toContain('biology-biotech');
   });
 });
 

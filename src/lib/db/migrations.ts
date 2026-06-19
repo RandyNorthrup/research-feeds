@@ -4,6 +4,7 @@ type Migration = {
   id: string;
   sql: string;
   schemaAlreadyApplied?: (sqlite: ReturnType<typeof getSqlite>) => boolean;
+  disableForeignKeys?: boolean;
 };
 
 const IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -44,6 +45,22 @@ function columnExists(
     .some((row) => rowName(row) === columnName);
 }
 
+function tableSql(sqlite: ReturnType<typeof getSqlite>, tableName: string): string | null {
+  const row = sqlite
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?")
+    .get(tableName);
+  if (row === null || typeof row !== 'object' || !('sql' in row)) {
+    return null;
+  }
+
+  return typeof (row as { sql: unknown }).sql === 'string' ? (row as { sql: string }).sql : null;
+}
+
+function sourceKindCheckSupportsResearchAdapters(sqlite: ReturnType<typeof getSqlite>): boolean {
+  const sql = tableSql(sqlite, 'sources');
+  return sql?.includes("'biorxiv'") === true && sql.includes("'reddit'") === false;
+}
+
 function recordMigration(sqlite: ReturnType<typeof getSqlite>, migrationId: string, now: string) {
   sqlite.prepare('INSERT INTO migrations (id, applied_at) VALUES (?, ?)').run(migrationId, now);
 }
@@ -62,7 +79,7 @@ const MIGRATIONS: readonly Migration[] = [
         name TEXT NOT NULL,
         url TEXT NOT NULL UNIQUE,
         homepage_url TEXT,
-        kind TEXT NOT NULL CHECK (kind IN ('rss', 'atom', 'reddit', 'bluesky', 'github', 'youtube', 'arxiv', 'hacker-news')),
+        kind TEXT NOT NULL CHECK (kind IN ('rss', 'atom', 'arxiv', 'biorxiv', 'medrxiv')),
         description TEXT NOT NULL,
         is_enabled INTEGER NOT NULL CHECK (is_enabled IN (0, 1)),
         created_at TEXT NOT NULL,
@@ -351,6 +368,72 @@ const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE source_scan_runs ADD COLUMN sources_removed INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    id: '010_research_source_kinds',
+    schemaAlreadyApplied: sourceKindCheckSupportsResearchAdapters,
+    disableForeignKeys: true,
+    sql: `
+      CREATE TABLE sources_new (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL UNIQUE,
+        homepage_url TEXT,
+        kind TEXT NOT NULL CHECK (kind IN ('rss', 'atom', 'arxiv', 'biorxiv', 'medrxiv')),
+        description TEXT NOT NULL,
+        is_enabled INTEGER NOT NULL CHECK (is_enabled IN (0, 1)),
+        is_user_managed INTEGER NOT NULL DEFAULT 0 CHECK (is_user_managed IN (0, 1)),
+        cooldown_until TEXT,
+        last_tested_at TEXT,
+        last_test_status TEXT NOT NULL DEFAULT 'never' CHECK (last_test_status IN ('never', 'success', 'failed')),
+        last_test_error TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      INSERT INTO sources_new (
+        id,
+        name,
+        url,
+        homepage_url,
+        kind,
+        description,
+        is_enabled,
+        is_user_managed,
+        cooldown_until,
+        last_tested_at,
+        last_test_status,
+        last_test_error,
+        created_at,
+        updated_at
+      )
+      SELECT
+        id,
+        name,
+        url,
+        homepage_url,
+        CASE
+          WHEN kind IN ('rss', 'atom', 'arxiv', 'biorxiv', 'medrxiv') THEN kind
+          ELSE 'rss'
+        END,
+        description,
+        is_enabled,
+        is_user_managed,
+        cooldown_until,
+        last_tested_at,
+        last_test_status,
+        last_test_error,
+        created_at,
+        updated_at
+      FROM sources;
+
+      DROP TABLE sources;
+      ALTER TABLE sources_new RENAME TO sources;
+
+      CREATE UNIQUE INDEX IF NOT EXISTS sources_url_unique ON sources(url);
+      CREATE INDEX IF NOT EXISTS sources_enabled_idx ON sources(is_enabled);
+      CREATE INDEX IF NOT EXISTS sources_cooldown_until_idx ON sources(cooldown_until);
+    `,
+  },
 ];
 
 export function runMigrations(): void {
@@ -378,9 +461,19 @@ export function runMigrations(): void {
       continue;
     }
 
-    sqlite.transaction(() => {
-      sqlite.exec(migration.sql);
-      recordMigration(sqlite, migration.id, now);
-    })();
+    if (migration.disableForeignKeys === true) {
+      sqlite.pragma('foreign_keys = OFF');
+    }
+
+    try {
+      sqlite.transaction(() => {
+        sqlite.exec(migration.sql);
+        recordMigration(sqlite, migration.id, now);
+      })();
+    } finally {
+      if (migration.disableForeignKeys === true) {
+        sqlite.pragma('foreign_keys = ON');
+      }
+    }
   }
 }

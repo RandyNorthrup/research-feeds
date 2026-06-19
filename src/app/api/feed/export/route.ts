@@ -183,7 +183,7 @@ export function GET(request: Request) {
   return new NextResponse(itemExportHtml(item), {
     headers: {
       'content-type': HTML_CONTENT_TYPE,
-      'content-disposition': `attachment; filename="in-the-know-${filenameSlug(item.title)}.html"`,
+      'content-disposition': `attachment; filename="research-feeds-${filenameSlug(item.title)}.html"`,
     },
   });
 }

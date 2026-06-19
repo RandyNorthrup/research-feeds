@@ -55,7 +55,7 @@ let tempDir: string;
 
 describe('database seed', () => {
   beforeEach(() => {
-    tempDir = mkdtempSync(path.join(os.tmpdir(), 'in-the-know-db-'));
+    tempDir = mkdtempSync(path.join(os.tmpdir(), 'research-feeds-db-'));
     vi.stubEnv('DATABASE_PATH', path.join(tempDir, 'test.db'));
     vi.stubEnv('BACKUP_DIR', path.join(tempDir, 'backups'));
     vi.stubEnv('BACKUP_RETENTION_DAYS', '30');
@@ -69,7 +69,7 @@ describe('database seed', () => {
     rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it('creates schema and seeds public sources idempotently', () => {
+  it('creates schema and seeds official sources idempotently', () => {
     seedSources();
     seedSources();
 
@@ -131,13 +131,13 @@ describe('database seed', () => {
 
   it('preserves owner-disabled seeded sources across reseeding', () => {
     seedSources();
-    expect(setSourceEnabled('hacker-news-main', false).status).toBe('success');
+    expect(setSourceEnabled('nature-current', false).status).toBe('success');
     seedSources();
 
     const row = getDb()
       .select({ isEnabled: sources.isEnabled })
       .from(sources)
-      .where(eq(sources.id, 'hacker-news-main'))
+      .where(eq(sources.id, 'nature-current'))
       .get();
 
     expect(row?.isEnabled).toBe(false);
@@ -149,7 +149,7 @@ describe('database seed', () => {
       name: 'Example Feed',
       url: 'https://example.com/feed.xml',
       homepageUrl: 'https://example.com',
-      description: 'Example public feed',
+      description: 'Example official research source',
       pillarSlugs: ['software-engineering'],
     });
 

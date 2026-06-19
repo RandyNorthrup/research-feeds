@@ -8,12 +8,12 @@ describe('source scan response validation', () => {
     const parsed = validateSourceScanResponse({
       candidates: [
         {
-          title: 'Example Engineering Blog',
-          homepage_url: 'https://example.com/blog',
+          title: 'Example Engineering Journal',
+          homepage_url: 'https://example.com/journal',
           feed_url: 'https://example.com/feed.xml',
-          evidence_url: 'https://example.com/blog',
+          evidence_url: 'https://example.com/journal',
           pillar_slugs: ['software-engineering'],
-          reason: 'Official engineering feed with durable technical posts.',
+          reason: 'Official engineering journal feed with durable publication metadata.',
           confidence: 91,
         },
       ],
@@ -29,7 +29,8 @@ describe('source scan response validation', () => {
       source_removals: [
         {
           source_id: 'source-with-repeated-failures',
-          reason: 'Publisher feed has repeated local fetch failures and no stable public feed.',
+          reason:
+            'Publisher source has repeated local fetch failures and no stable official endpoint.',
         },
       ],
     });

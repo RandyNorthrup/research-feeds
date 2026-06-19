@@ -10,7 +10,7 @@ import { runMigrations } from '@/lib/db/migrations';
 import { backupRuns } from '@/lib/db/schema';
 import { recordMetric } from '@/lib/metrics/service';
 
-const BACKUP_FILE_PREFIX = 'in-the-know';
+const BACKUP_FILE_PREFIX = 'research-feeds';
 const BACKUP_FILE_EXTENSION = '.db';
 const ISO_FILENAME_PATTERN = /[:.]/g;
 const RANDOM_SUFFIX_LENGTH = 8;

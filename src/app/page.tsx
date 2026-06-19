@@ -35,14 +35,14 @@ import { ToastScrollRestoration } from './toast-scroll-restoration';
 export const dynamic = 'force-dynamic';
 
 const FEATURED_PILLARS = [
-  'artificial-intelligence',
-  'machine-learning',
-  'software-engineering',
-  'web-development',
-  'cybersecurity',
-  'startups',
   'science-general',
-  'personal-finance',
+  'health-general',
+  'biology-biotech',
+  'chemistry',
+  'climate-environment',
+  'engineering-general',
+  'artificial-intelligence',
+  'physics',
 ] as const;
 
 const FEED_VIEW = 'feed';

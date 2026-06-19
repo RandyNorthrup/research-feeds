@@ -1,8 +1,8 @@
 {
-  "name": "in-the-know",
+  "name": "research-feeds",
   "version": "0.1.0",
   "private": true,
-  "description": "Personal AI-assisted curation dashboard for public RSS/Atom feeds, filtered by topic pillars.",
+  "description": "Local AI-assisted curation dashboard for official research publications and scholarly sources.",
   "type": "module",
   "engines": {
     "node": ">=22.19.0"

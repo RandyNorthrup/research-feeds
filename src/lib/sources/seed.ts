@@ -5,7 +5,7 @@ import { runMigrations } from '@/lib/db/migrations';
 import { sourceHealth, sourcePillars, sources } from '@/lib/db/schema';
 import { PILLARS } from '@/lib/pillars/catalog';
 import { SEED_SOURCES } from '@/lib/sources/catalog';
-import { validatePublicFeedUrl } from '@/lib/sources/validation';
+import { validateOfficialSourceUrl } from '@/lib/sources/validation';
 
 const ENABLED_ON_SEED = true;
 const INITIAL_FAILURES = 0;
@@ -18,7 +18,7 @@ export function seedSources(): void {
   const now = new Date().toISOString();
 
   for (const source of SEED_SOURCES) {
-    validatePublicFeedUrl(source.url);
+    validateOfficialSourceUrl(source.url);
     for (const slug of source.pillarSlugs) {
       if (!pillarSlugs.has(slug)) {
         throw new Error(`Seed source ${source.id} references unknown pillar: ${slug}`);

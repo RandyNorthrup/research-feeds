@@ -51,7 +51,7 @@ const server = spawn(process.execPath, ['scripts/serve-standalone.mjs'], {
   env: {
     ...process.env,
     PORT: String(PORT),
-    DATABASE_PATH: path.join(databaseDir, 'in-the-know.db'),
+    DATABASE_PATH: path.join(databaseDir, 'research-feeds.db'),
     BACKUP_DIR: path.join(databaseDir, 'backups'),
   },
   stdio: 'inherit',

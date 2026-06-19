@@ -86,7 +86,7 @@ function insertFeedExportFixture() {
 
 describe('feed item export route', () => {
   beforeEach(() => {
-    tempDir = mkdtempSync(path.join(os.tmpdir(), 'in-the-know-feed-export-'));
+    tempDir = mkdtempSync(path.join(os.tmpdir(), 'research-feeds-feed-export-'));
     vi.stubEnv('DATABASE_PATH', path.join(tempDir, 'test.db'));
     resetEnvForTests();
   });
@@ -110,7 +110,7 @@ describe('feed item export route', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-disposition')).toContain(
-      'in-the-know-exported-feed-item.html',
+      'research-feeds-exported-feed-item.html',
     );
     expect(sourceIndex).toBeGreaterThan(-1);
     expect(titleIndex).toBeGreaterThan(sourceIndex);

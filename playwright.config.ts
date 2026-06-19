@@ -15,7 +15,7 @@ const REUSE_EXISTING_SERVER = false;
 const port = Number(process.env.PORT ?? String(DEFAULT_PORT));
 const baseURL = `http://127.0.0.1:${port}`;
 const isCI = process.env.CI === 'true' || process.env.CI === '1';
-const defaultDatabasePath = path.resolve('test-results/e2e-runtime/in-the-know.db');
+const defaultDatabasePath = path.resolve('test-results/e2e-runtime/research-feeds.db');
 const defaultBackupDir = path.resolve('test-results/e2e-runtime/backups');
 const webServerEnv = {
   ...process.env,

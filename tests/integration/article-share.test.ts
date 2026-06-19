@@ -86,7 +86,7 @@ function insertCachedSummaryFixture() {
 
 describe('article summary share route', () => {
   beforeEach(() => {
-    tempDir = mkdtempSync(path.join(os.tmpdir(), 'in-the-know-share-'));
+    tempDir = mkdtempSync(path.join(os.tmpdir(), 'research-feeds-share-'));
     vi.stubEnv('DATABASE_PATH', path.join(tempDir, 'test.db'));
     resetEnvForTests();
   });
@@ -117,7 +117,7 @@ describe('article summary share route', () => {
 
     expect(response.status).toBe(200);
     expect(body.summary.tldr).toBe('Cached summary for email share.');
-    expect(body.share.subject).toBe('In The Know: Cached Share Item');
+    expect(body.share.subject).toBe('Research Feeds: Cached Share Item');
     expect(body.share.body).toContain('Share Source\nCached Share Item');
     expect(body.share.body).toContain('https://example.com/article');
     expect(body.share.body).toContain('TLDR\nCached summary for email share.');

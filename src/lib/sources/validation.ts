@@ -47,20 +47,20 @@ function isPrivateIpv4(hostname: string): boolean {
   return false;
 }
 
-export function validatePublicFeedUrl(rawUrl: string): URL {
+export function validateOfficialSourceUrl(rawUrl: string): URL {
   const url = new URL(rawUrl);
   const hostname = url.hostname.toLowerCase();
 
   if (!ALLOWED_PROTOCOLS.has(url.protocol)) {
-    throw new SourceUrlValidationError(`Unsupported feed URL protocol: ${url.protocol}`);
+    throw new SourceUrlValidationError(`Unsupported source URL protocol: ${url.protocol}`);
   }
 
   if (BLOCKED_HOSTNAMES.has(hostname)) {
-    throw new SourceUrlValidationError(`Blocked local feed hostname: ${hostname}`);
+    throw new SourceUrlValidationError(`Blocked local source hostname: ${hostname}`);
   }
 
   if (net.isIP(hostname) !== 0 && (isPrivateIpv4(hostname) || hostname.includes(':'))) {
-    throw new SourceUrlValidationError(`Blocked private feed address: ${hostname}`);
+    throw new SourceUrlValidationError(`Blocked private source address: ${hostname}`);
   }
 
   return url;

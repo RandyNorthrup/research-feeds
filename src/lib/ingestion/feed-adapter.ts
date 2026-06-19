@@ -1,6 +1,6 @@
 import Parser from 'rss-parser';
 
-import { validatePublicFeedUrl } from '@/lib/sources/validation';
+import { validateOfficialSourceUrl } from '@/lib/sources/validation';
 
 import { canonicalizeUrl, excerptFrom, scorePillars, stableId } from './normalize';
 import type { FeedSource, NormalizedItem } from './types';
@@ -11,6 +11,7 @@ const MAX_ITEMS_PER_SOURCE = 30;
 const USER_AGENT = 'InTheKnow/0.1 (+https://localhost)';
 const RETRY_AFTER_SECONDS_PATTERN = /^\d+$/;
 const MS_PER_SECOND = 1_000;
+const PREPRINT_VERSION_FALLBACK = '1';
 
 type CustomFeed = {
   title?: string;
@@ -31,6 +32,22 @@ type CustomItem = {
 
 type FetchFeedSourceOptions = {
   keywordFallbackEnabled?: boolean;
+};
+
+type PreprintServerKind = Extract<FeedSource['kind'], 'biorxiv' | 'medrxiv'>;
+
+type PreprintApiRecord = {
+  title?: string;
+  doi?: string;
+  version?: string;
+  authors?: string;
+  date?: string;
+  abstract?: string;
+  category?: string;
+};
+
+type PreprintApiResponse = {
+  collection?: PreprintApiRecord[];
 };
 
 const parser = new Parser<CustomFeed, CustomItem>({
@@ -117,11 +134,104 @@ async function fetchFeedXml(url: URL): Promise<string> {
   }
 }
 
-export async function fetchFeedSource(
+async function fetchJson(url: URL): Promise<unknown> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': USER_AGENT,
+        Accept: 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'));
+      throw new FeedFetchError(`Status code ${response.status}`, response.status, retryAfterMs);
+    }
+
+    return JSON.parse((await response.text()).slice(0, MAX_FEED_BYTES));
+  } catch (error) {
+    if (error instanceof FeedFetchError) {
+      throw error;
+    }
+
+    const message = error instanceof Error ? error.message : 'Unknown source API fetch error';
+    throw new FeedFetchError(message, null, null);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function preprintBaseUrl(kind: PreprintServerKind): string {
+  return kind === 'biorxiv' ? 'https://www.biorxiv.org/content' : 'https://www.medrxiv.org/content';
+}
+
+function preprintArticleUrl(kind: PreprintServerKind, doi: string, version: string): string {
+  return `${preprintBaseUrl(kind)}/${doi}v${version}`;
+}
+
+function preprintPublishedAt(value: string | undefined): string | null {
+  if (value === undefined) {
+    return null;
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+
+  return parsed.toISOString();
+}
+
+async function fetchPreprintApiSource(
   source: FeedSource,
   options: FetchFeedSourceOptions = {},
 ): Promise<readonly NormalizedItem[]> {
-  const sourceUrl = validatePublicFeedUrl(source.url);
+  const sourceUrl = validateOfficialSourceUrl(source.url);
+  const payload = (await fetchJson(sourceUrl)) as PreprintApiResponse;
+  const records = Array.isArray(payload.collection) ? payload.collection : [];
+  const items: NormalizedItem[] = [];
+
+  for (const record of records.slice(0, MAX_ITEMS_PER_SOURCE)) {
+    const doi = record.doi?.trim();
+    const title = record.title?.trim();
+    if (doi === undefined || doi.length === 0 || title === undefined || title.length === 0) {
+      continue;
+    }
+
+    const version = record.version?.trim() || PREPRINT_VERSION_FALLBACK;
+    const url = preprintArticleUrl(source.kind as PreprintServerKind, doi, version);
+    const excerpt = excerptFrom(record.abstract);
+    const category = record.category?.trim();
+
+    items.push({
+      sourceId: source.id,
+      title,
+      url,
+      canonicalUrl: canonicalizeUrl(url),
+      author: record.authors?.trim() || null,
+      excerpt,
+      publishedAt: preprintPublishedAt(record.date),
+      pillarScores: scorePillars(
+        source.pillarSlugs,
+        category === undefined || category.length === 0 ? title : `${title} ${category}`,
+        excerpt,
+        options,
+      ),
+    });
+  }
+
+  return items.filter((item) => stableId(item.canonicalUrl).length > 0);
+}
+
+async function fetchParsedFeedSource(
+  source: FeedSource,
+  options: FetchFeedSourceOptions = {},
+): Promise<readonly NormalizedItem[]> {
+  const sourceUrl = validateOfficialSourceUrl(source.url);
   const feedXml = await fetchFeedXml(sourceUrl);
   const feed = await parser.parseString(feedXml);
   const items: NormalizedItem[] = [];
@@ -150,4 +260,15 @@ export async function fetchFeedSource(
   }
 
   return items.filter((item) => stableId(item.canonicalUrl).length > 0);
+}
+
+export async function fetchFeedSource(
+  source: FeedSource,
+  options: FetchFeedSourceOptions = {},
+): Promise<readonly NormalizedItem[]> {
+  if (source.kind === 'biorxiv' || source.kind === 'medrxiv') {
+    return fetchPreprintApiSource(source, options);
+  }
+
+  return fetchParsedFeedSource(source, options);
 }

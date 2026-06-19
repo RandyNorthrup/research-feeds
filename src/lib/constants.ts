@@ -6,9 +6,9 @@
  * (`tests/unit/version.test.ts`) asserts the two stay in sync, so the value
  * cannot silently drift.
  */
-export const APP_NAME = 'In The Know';
+export const APP_NAME = 'Research Feeds';
 
 export const APP_DESCRIPTION =
-  'Personal curation dashboard for public feeds, organized by areas of interest.';
+  'Local curation dashboard for official research publications, journals, preprints, and scholarly sources.';
 
 export const APP_VERSION = '0.1.0';

@@ -8,14 +8,14 @@ import {
 import { getDb } from '@/lib/db/client';
 import { items, sources } from '@/lib/db/schema';
 
-const SHARE_HEADER = 'In The Know';
+const SHARE_HEADER = 'Research Feeds';
 const MAILTO_SCHEME = 'mailto:';
-const SUBJECT_PREFIX = 'In The Know';
+const SUBJECT_PREFIX = 'Research Feeds';
 const EMPTY_RECIPIENT = '';
 const MAX_SUBJECT_LENGTH = 140;
 const MAX_MAILTO_BODY_LENGTH = 6_000;
 const TRUNCATION_NOTICE =
-  '\n\n[Email body truncated for mail client length. Open In The Know for full summary details.]';
+  '\n\n[Email body truncated for mail client length. Open Research Feeds for full summary details.]';
 
 export type ArticleShareEmail = {
   subject: string;

@@ -71,7 +71,7 @@ function copyCandidateFiles(root, scanRoot, files) {
 
 const root = process.cwd();
 let exitCode = 0;
-const tempDir = mkdtempSync(path.join(os.tmpdir(), 'in-the-know-gitleaks-'));
+const tempDir = mkdtempSync(path.join(os.tmpdir(), 'research-feeds-gitleaks-'));
 try {
   const scanRoot = path.join(tempDir, 'source');
   copyCandidateFiles(root, scanRoot, candidateFiles(root));

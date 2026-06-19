@@ -13,7 +13,7 @@ export const sources = sqliteTable(
     url: text('url').notNull(),
     homepageUrl: text('homepage_url'),
     kind: text('kind', {
-      enum: ['rss', 'atom', 'reddit', 'bluesky', 'github', 'youtube', 'arxiv', 'hacker-news'],
+      enum: ['rss', 'atom', 'arxiv', 'biorxiv', 'medrxiv'],
     }).notNull(),
     description: text('description').notNull(),
     isEnabled: integer('is_enabled', { mode: 'boolean' }).notNull(),

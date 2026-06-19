@@ -17,12 +17,12 @@ import {
   sources,
 } from '@/lib/db/schema';
 import { recordMetric } from '@/lib/metrics/service';
-import { validatePublicFeedUrl } from '@/lib/sources/validation';
+import { validateOfficialSourceUrl } from '@/lib/sources/validation';
 
-const PROMPT_VERSION = 'ai-article-summary-v1';
+const PROMPT_VERSION = 'ai-article-summary-v2';
 const PROMPT_PURPOSE = 'article-tldr-summary';
 const PROMPT_INSTRUCTIONS =
-  'Summarize one fetched article into a concise TLDR and key points using only supplied article text and reference links.';
+  'Summarize one fetched research article into a professional TLDR and key points using only supplied article text and reference links. The TLDR should be 120-180 words, written as two compact paragraphs or 5-7 complete sentences.';
 const OPENAI_PROVIDER = 'openai';
 const GPT_54_MINI_INPUT_MICRO_USD_PER_MILLION_TOKENS = 750_000;
 const GPT_54_MINI_OUTPUT_MICRO_USD_PER_MILLION_TOKENS = 4_500_000;
@@ -34,6 +34,8 @@ const MIN_ARTICLE_TEXT_CHARS = 240;
 const MAX_REFERENCE_LINKS = 10;
 const MAX_REFERENCE_TITLE_LENGTH = 120;
 const MAX_SUMMARY_KEY_POINTS = 6;
+const MIN_TLDR_CHARS = 240;
+const MAX_TLDR_CHARS = 1_800;
 const SCORELESS_ITEM_COUNT = 0;
 const SUMMARY_ITEM_COUNT = 1;
 const OPENAI_SUMMARY_FAILURE_MESSAGE = 'OpenAI article summary request failed.';
@@ -60,7 +62,7 @@ export type ArticleSummary = {
 
 const aiSummarySchema = z
   .object({
-    tldr: z.string().min(1),
+    tldr: z.string().min(MIN_TLDR_CHARS).max(MAX_TLDR_CHARS),
     key_points: z.array(z.string().min(1)).min(1).max(MAX_SUMMARY_KEY_POINTS),
     reference_links: z
       .array(
@@ -88,7 +90,7 @@ const aiSummaryJsonSchema = {
   additionalProperties: false,
   required: ['tldr', 'key_points', 'reference_links'],
   properties: {
-    tldr: { type: 'string' },
+    tldr: { type: 'string', minLength: MIN_TLDR_CHARS, maxLength: MAX_TLDR_CHARS },
     key_points: {
       type: 'array',
       minItems: 1,
@@ -213,7 +215,7 @@ function extractReferenceLinks($: cheerio.CheerioAPI, pageUrl: URL): readonly Re
     }
 
     try {
-      const url = validatePublicFeedUrl(new URL(href, pageUrl).toString()).toString();
+      const url = validateOfficialSourceUrl(new URL(href, pageUrl).toString()).toString();
       const title = truncate(
         normalizeWhitespace($(element).text()) || url,
         MAX_REFERENCE_TITLE_LENGTH,
@@ -268,7 +270,7 @@ async function fetchArticleDocument(
   rawUrl: string,
   fallbackTitle: string,
 ): Promise<ArticleDocument> {
-  const url = validatePublicFeedUrl(rawUrl);
+  const url = validateOfficialSourceUrl(rawUrl);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), ARTICLE_FETCH_TIMEOUT_MS);
 
@@ -495,7 +497,7 @@ export async function generateArticleSummary(itemId: string): Promise<ArticleSum
     throw new Error('Article item not found.');
   }
 
-  const model = getEnv().OPENAI_MODEL;
+  const model = getEnv().OPENAI_SUMMARY_MODEL;
   const runId = crypto.randomUUID();
   insertRun(runId, model);
 
@@ -510,7 +512,7 @@ export async function generateArticleSummary(itemId: string): Promise<ArticleSum
         {
           role: 'system',
           content:
-            'You produce concise article TLDR summaries. Use only the supplied article text and supplied reference links. Preserve URLs exactly.',
+            'You produce professional article TLDR summaries for researchers. Use only the supplied article text and supplied reference links. Preserve URLs exactly.',
         },
         {
           role: 'user',

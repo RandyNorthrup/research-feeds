@@ -50,7 +50,7 @@ function scoreSuggestion(feed: { title: string; url: string }, pillarSlugs: read
   );
   const reason =
     pillarMatches.length === 0
-      ? 'public feed discovered for owner review'
+      ? 'official source discovered for owner review'
       : `matched ${pillarMatches.join(', ')}`;
 
   return { score, reason };
@@ -98,7 +98,7 @@ export async function createSourceSuggestions(
   }
 
   return created === 0
-    ? { status: 'failed', message: 'No public feeds discovered.', created }
+    ? { status: 'failed', message: 'No official source endpoints discovered.', created }
     : { status: 'success', message: `Created ${created} source suggestions.`, created };
 }
 

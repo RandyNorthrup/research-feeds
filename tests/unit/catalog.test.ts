@@ -4,11 +4,23 @@ import { groupPillarsByCategory, PILLARS } from '@/lib/pillars/catalog';
 import { PILLAR_CATEGORIES } from '@/lib/pillars/types';
 import { SEED_SOURCES } from '@/lib/sources/catalog';
 
-const MIN_EXPECTED_PILLARS = 50;
-const MIN_SOURCES_PER_PILLAR = 5;
-const MIN_NON_REDDIT_SOURCES_PER_PILLAR = 2;
-const MIN_NON_REDDIT_SOURCE_COUNT = 100;
+const MIN_EXPECTED_PILLARS = 30;
+const MIN_SOURCES_PER_PILLAR = 3;
+const MIN_OFFICIAL_SOURCE_COUNT = 70;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ALLOWED_SOURCE_KINDS = new Set(['rss', 'atom', 'arxiv', 'biorxiv', 'medrxiv']);
+const FORBIDDEN_NON_OFFICIAL_HOSTS = [
+  'reddit.com',
+  'bsky.app',
+  'news.ycombinator.com',
+  'youtube.com',
+  'techcrunch.com',
+  'theverge.com',
+  'engadget.com',
+  'wired.com',
+  'bbc.co.uk',
+  'npr.org',
+];
 
 describe('pillar catalog', () => {
   it('provides a broad catalog', () => {
@@ -60,15 +72,29 @@ describe('pillar catalog', () => {
     }
   });
 
-  it('does not rely on Reddit-only source coverage for any pillar', () => {
-    const nonRedditSources = SEED_SOURCES.filter((source) => !source.id.startsWith('reddit-'));
-    expect(nonRedditSources.length).toBeGreaterThanOrEqual(MIN_NON_REDDIT_SOURCE_COUNT);
+  it('uses official publication source coverage for every pillar', () => {
+    expect(SEED_SOURCES.length).toBeGreaterThanOrEqual(MIN_OFFICIAL_SOURCE_COUNT);
 
     for (const pillar of PILLARS) {
-      const sourceCount = nonRedditSources.filter((source) =>
+      const sourceCount = SEED_SOURCES.filter((source) =>
         source.pillarSlugs.includes(pillar.slug),
       ).length;
-      expect(sourceCount, pillar.slug).toBeGreaterThanOrEqual(MIN_NON_REDDIT_SOURCES_PER_PILLAR);
+      expect(sourceCount, pillar.slug).toBeGreaterThanOrEqual(MIN_SOURCES_PER_PILLAR);
+    }
+  });
+
+  it('excludes social, consumer, and generic public-news sources', () => {
+    for (const source of SEED_SOURCES) {
+      const hostname = new URL(source.url).hostname.toLowerCase();
+      expect(ALLOWED_SOURCE_KINDS.has(source.kind), source.id).toBe(true);
+      expect(source.id, source.id).not.toMatch(/reddit|bluesky|hacker-news|youtube/);
+      expect(source.name, source.id).not.toMatch(/reddit|bluesky|hacker news|youtube/i);
+      expect(
+        FORBIDDEN_NON_OFFICIAL_HOSTS.some(
+          (forbiddenHost) => hostname === forbiddenHost || hostname.endsWith(`.${forbiddenHost}`),
+        ),
+        source.id,
+      ).toBe(false);
     }
   });
 
