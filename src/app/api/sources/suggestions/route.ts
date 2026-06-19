@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 import {
   approveSourceSuggestion,
@@ -26,6 +27,11 @@ export function GET() {
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const formData = await request.formData();
   const action = formData.get('intent');
   const suggestionId = formText(formData, 'suggestionId');

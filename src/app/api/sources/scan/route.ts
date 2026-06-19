@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server';
 
+import { methodNotAllowed, rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 import { runWeeklySourceScan } from '@/lib/sources/ai-scan';
 
 const REDIRECT_STATUS = 303;
+
+function wantsJson(request: Request): boolean {
+  return request.headers.get('accept')?.includes('application/json') ?? false;
+}
 
 function scanMessage(summary: Awaited<ReturnType<typeof runWeeklySourceScan>>): string {
   if (summary.status === 'success') {
@@ -14,6 +19,15 @@ function scanMessage(summary: Awaited<ReturnType<typeof runWeeklySourceScan>>): 
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
+  if (wantsJson(request)) {
+    return NextResponse.json(await runWeeklySourceScan());
+  }
+
   const formData = await request.formData();
   const summary = await runWeeklySourceScan();
   const redirectUrl = appRedirectUrl(request);
@@ -24,7 +38,6 @@ export async function POST(request: Request) {
   return NextResponse.redirect(redirectUrl, REDIRECT_STATUS);
 }
 
-export async function GET() {
-  const summary = await runWeeklySourceScan();
-  return NextResponse.json(summary);
+export function GET() {
+  return methodNotAllowed('POST');
 }

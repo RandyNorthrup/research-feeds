@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 import { listSourceQualitySnapshots, refreshSourceQualitySnapshots } from '@/lib/sources/quality';
 
@@ -10,6 +11,11 @@ export function GET() {
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const formData = await request.formData();
   const summary = refreshSourceQualitySnapshots();
   const redirectUrl = appRedirectUrl(request);

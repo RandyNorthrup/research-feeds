@@ -26,7 +26,6 @@ const MAX_EXISTING_SOURCES_IN_PROMPT = 250;
 const MAX_SOURCE_SCAN_TITLE_LENGTH = 120;
 const MAX_SOURCE_SCAN_REASON_LENGTH = 320;
 const MAX_SOURCE_SCAN_SOURCE_ID_LENGTH = 180;
-const MAX_SOURCE_SCAN_CANDIDATES = 25;
 const MAX_SOURCE_SCAN_REMOVALS = 10;
 const MAX_EXISTING_FAILING_SOURCES_IN_PROMPT = 50;
 const SOURCE_REMOVAL_FAILURE_THRESHOLD = 3;
@@ -49,7 +48,7 @@ const sourceScanCandidateSchema = z
 
 const sourceScanResponseSchema = z
   .object({
-    candidates: z.array(sourceScanCandidateSchema).max(MAX_SOURCE_SCAN_CANDIDATES),
+    candidates: z.array(sourceScanCandidateSchema),
     source_removals: z
       .array(
         z
@@ -153,11 +152,10 @@ function failingSourcesForPrompt(): readonly FailingSourceForPrompt[] {
     .all();
 }
 
-function buildSourceScanPrompt(maxCandidates: number): string {
+function buildSourceScanPrompt(): string {
   return JSON.stringify({
     task: 'Find high-signal official scholarly APIs, journal feeds, preprint feeds, and professional publication sources that should be suggested for this research dashboard.',
     prompt_version: PROMPT_VERSION,
-    max_candidates: maxCandidates,
     available_areas_of_interest: PILLARS.map((pillar) => ({
       slug: pillar.slug,
       name: pillar.name,
@@ -170,6 +168,7 @@ function buildSourceScanPrompt(maxCandidates: number): string {
       'Prefer official APIs and metadata indexes when they expose stable literature records: PubMed, Europe PMC, Crossref, OpenAlex, DataCite, arXiv, bioRxiv, medRxiv, ClinicalTrials.gov, IEEE Xplore, and equivalent official services.',
       'Use RSS or Atom only for official journal, society, agency report, or preprint table-of-contents feeds when a better API is not available.',
       'Return only source URLs owned by the publisher, repository, society, government body, or official scholarly index.',
+      'Return every high-confidence candidate that clears the quality bar; the app does not apply a candidate cap.',
       'Do not force coverage. If a candidate is weak, stale, duplicate, unofficial, or probably not a source endpoint, omit it.',
       'Avoid Reddit, generic social firehoses, consumer news, magazines, personal blogs, content farms, scraped mirrors, newsletters with no official endpoint, and private or paywalled-only feeds.',
       'Map each source to one to three precise research disciplines. Prefer specific disciplines over broad catchalls.',
@@ -190,7 +189,7 @@ function buildSourceScanPrompt(maxCandidates: number): string {
   });
 }
 
-function responseInput(maxCandidates: number): ResponseCreateParamsNonStreaming {
+function responseInput(): ResponseCreateParamsNonStreaming {
   return {
     model: getEnv().SOURCE_SCAN_MODEL,
     reasoning: { effort: getEnv().SOURCE_SCAN_REASONING_EFFORT },
@@ -204,7 +203,7 @@ function responseInput(maxCandidates: number): ResponseCreateParamsNonStreaming 
       },
       {
         role: 'user',
-        content: buildSourceScanPrompt(maxCandidates),
+        content: buildSourceScanPrompt(),
       },
     ],
     text: {
@@ -219,7 +218,6 @@ function responseInput(maxCandidates: number): ResponseCreateParamsNonStreaming 
           properties: {
             candidates: {
               type: 'array',
-              maxItems: MAX_SOURCE_SCAN_CANDIDATES,
               items: {
                 type: 'object',
                 additionalProperties: false,
@@ -511,9 +509,9 @@ export async function runWeeklySourceScan(): Promise<SourceScanSummary> {
   }
 
   try {
-    const response = await openai.responses.create(responseInput(env.SOURCE_SCAN_MAX_CANDIDATES));
+    const response = await openai.responses.create(responseInput());
     const parsed = validateSourceScanResponse(JSON.parse(response.output_text));
-    const candidates = parsed.candidates.slice(0, env.SOURCE_SCAN_MAX_CANDIDATES);
+    const candidates = parsed.candidates;
     const suggestionsCreated = await createSourceScanSuggestionsFromCandidates(runId, candidates);
     const sourcesRemoved = applySourceScanRemovals(parsed.source_removals);
     finishSourceScanRun(

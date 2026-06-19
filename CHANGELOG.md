@@ -25,6 +25,14 @@ All notable applied changes are documented here.
 - Made the Docker Compose host port configurable with `APP_HOST_PORT`.
 - Synchronized project docs with the current Research Feeds scope and passing
   quality gates.
+- Hardened mutating API routes with same-origin request checks.
+- Changed work-triggering GET endpoints to POST-only JSON/form endpoints.
+- Added public DNS and redirect validation for outbound source, discovery, and
+  article-summary fetches.
+- Removed OpenAI feed-item curation/classification while keeping OpenAI article
+  summaries and source discovery.
+- Removed app-level OpenAI source-discovery candidate caps.
+- Added tolerant RSS parsing for official feeds that include bare ampersands.
 
 ### Added
 
@@ -32,3 +40,5 @@ All notable applied changes are documented here.
 - Catalog tests requiring official-source coverage and rejecting old
   social/consumer source hosts.
 - Unit coverage for normalizing bioRxiv API records.
+- Unit coverage for same-origin mutation guards, public-fetch SSRF checks, and
+  malformed official RSS recovery.

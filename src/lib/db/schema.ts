@@ -129,24 +129,6 @@ export const aiRuns = sqliteTable('ai_runs', {
   errorMessage: text('error_message'),
 });
 
-export const aiItemScores = sqliteTable('ai_item_scores', {
-  itemId: text('item_id')
-    .primaryKey()
-    .references(() => items.id, { onDelete: 'cascade' }),
-  runId: text('run_id')
-    .notNull()
-    .references(() => aiRuns.id, { onDelete: 'cascade' }),
-  relevanceScore: integer('relevance_score').notNull(),
-  noveltyScore: integer('novelty_score').notNull(),
-  qualityScore: integer('quality_score').notNull(),
-  finalScore: integer('final_score').notNull(),
-  confidence: integer('confidence').notNull(),
-  whyShown: text('why_shown').notNull(),
-  riskFlagsJson: text('risk_flags_json').notNull(),
-  pillarSlugsJson: text('pillar_slugs_json').notNull(),
-  updatedAt: text('updated_at').notNull(),
-});
-
 export const aiArticleSummaries = sqliteTable('ai_article_summaries', {
   itemId: text('item_id')
     .primaryKey()

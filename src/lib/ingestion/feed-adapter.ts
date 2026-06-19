@@ -1,6 +1,6 @@
 import Parser from 'rss-parser';
 
-import { validateOfficialSourceUrl } from '@/lib/sources/validation';
+import { fetchPublicResource } from '@/lib/http/public-fetch';
 
 import { canonicalizeUrl, excerptFrom, scorePillars, stableId } from './normalize';
 import type { FeedSource, NormalizedItem } from './types';
@@ -8,10 +8,12 @@ import type { FeedSource, NormalizedItem } from './types';
 const FETCH_TIMEOUT_MS = 15_000;
 const MAX_FEED_BYTES = 3_000_000;
 const MAX_ITEMS_PER_SOURCE = 30;
-const USER_AGENT = 'InTheKnow/0.1 (+https://localhost)';
+const USER_AGENT = 'ResearchFeeds/0.1 (+https://localhost)';
 const RETRY_AFTER_SECONDS_PATTERN = /^\d+$/;
 const MS_PER_SECOND = 1_000;
 const PREPRINT_VERSION_FALLBACK = '1';
+const NAMED_ENTITY_PATTERN = /&(?:#\d+|#x[\da-fA-F]+|[a-zA-Z][\w.-]*);/g;
+const BARE_AMPERSAND_PATTERN = /&/g;
 
 type CustomFeed = {
   title?: string;
@@ -102,18 +104,18 @@ export function parseRetryAfterMs(value: string | null, now = new Date()): numbe
 }
 
 async function fetchFeedXml(url: URL): Promise<string> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
   try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': USER_AGENT,
-        Accept:
-          'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+    const response = await fetchPublicResource(
+      url,
+      {
+        headers: {
+          'User-Agent': USER_AGENT,
+          Accept:
+            'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+        },
       },
-    });
+      FETCH_TIMEOUT_MS,
+    );
 
     if (!response.ok) {
       const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'));
@@ -129,23 +131,21 @@ async function fetchFeedXml(url: URL): Promise<string> {
 
     const message = error instanceof Error ? error.message : 'Unknown feed fetch error';
     throw new FeedFetchError(message, null, null);
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
 async function fetchJson(url: URL): Promise<unknown> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
   try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': USER_AGENT,
-        Accept: 'application/json',
+    const response = await fetchPublicResource(
+      url,
+      {
+        headers: {
+          'User-Agent': USER_AGENT,
+          Accept: 'application/json',
+        },
       },
-    });
+      FETCH_TIMEOUT_MS,
+    );
 
     if (!response.ok) {
       const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'));
@@ -160,9 +160,76 @@ async function fetchJson(url: URL): Promise<unknown> {
 
     const message = error instanceof Error ? error.message : 'Unknown source API fetch error';
     throw new FeedFetchError(message, null, null);
-  } finally {
-    clearTimeout(timeout);
   }
+}
+
+function preserveXmlEntity(entity: string): string {
+  return entity;
+}
+
+function escapeBareAmpersands(xml: string): string {
+  const placeholders: string[] = [];
+  const placeholderPrefix = `__RESEARCH_FEEDS_ENTITY_${Date.now()}_`;
+  const protectedXml = xml.replace(NAMED_ENTITY_PATTERN, (entity) => {
+    const placeholder = `${placeholderPrefix}${placeholders.length}__`;
+    placeholders.push(entity);
+    return placeholder;
+  });
+  const escapedXml = protectedXml.replace(BARE_AMPERSAND_PATTERN, '&amp;');
+
+  return placeholders.reduce(
+    (current, entity, index) =>
+      current.replaceAll(`${placeholderPrefix}${index}__`, preserveXmlEntity(entity)),
+    escapedXml,
+  );
+}
+
+async function parseFeedString(feedXml: string) {
+  try {
+    return await parser.parseString(feedXml);
+  } catch (error) {
+    const repairedXml = escapeBareAmpersands(feedXml);
+    if (repairedXml === feedXml) {
+      throw error;
+    }
+
+    return await parser.parseString(repairedXml);
+  }
+}
+
+async function fetchParsedFeedSource(
+  source: FeedSource,
+  options: FetchFeedSourceOptions = {},
+): Promise<readonly NormalizedItem[]> {
+  const sourceUrl = new URL(source.url);
+  const feedXml = await fetchFeedXml(sourceUrl);
+  const feed = await parseFeedString(feedXml);
+  const items: NormalizedItem[] = [];
+
+  for (const item of feed.items.slice(0, MAX_ITEMS_PER_SOURCE)) {
+    const url = itemUrl(item);
+    const title = item.title?.trim();
+
+    if (url === null || title === undefined || title.length === 0) {
+      continue;
+    }
+
+    const canonicalUrl = canonicalizeUrl(url);
+    const excerpt = excerptFrom(item.contentSnippet ?? item.summary ?? item.content);
+
+    items.push({
+      sourceId: source.id,
+      title,
+      url,
+      canonicalUrl,
+      author: item.creator ?? item.author ?? null,
+      excerpt,
+      publishedAt: itemPublishedAt(item),
+      pillarScores: scorePillars(source.pillarSlugs, title, excerpt, options),
+    });
+  }
+
+  return items.filter((item) => stableId(item.canonicalUrl).length > 0);
 }
 
 function preprintBaseUrl(kind: PreprintServerKind): string {
@@ -190,7 +257,7 @@ async function fetchPreprintApiSource(
   source: FeedSource,
   options: FetchFeedSourceOptions = {},
 ): Promise<readonly NormalizedItem[]> {
-  const sourceUrl = validateOfficialSourceUrl(source.url);
+  const sourceUrl = new URL(source.url);
   const payload = (await fetchJson(sourceUrl)) as PreprintApiResponse;
   const records = Array.isArray(payload.collection) ? payload.collection : [];
   const items: NormalizedItem[] = [];
@@ -221,41 +288,6 @@ async function fetchPreprintApiSource(
         excerpt,
         options,
       ),
-    });
-  }
-
-  return items.filter((item) => stableId(item.canonicalUrl).length > 0);
-}
-
-async function fetchParsedFeedSource(
-  source: FeedSource,
-  options: FetchFeedSourceOptions = {},
-): Promise<readonly NormalizedItem[]> {
-  const sourceUrl = validateOfficialSourceUrl(source.url);
-  const feedXml = await fetchFeedXml(sourceUrl);
-  const feed = await parser.parseString(feedXml);
-  const items: NormalizedItem[] = [];
-
-  for (const item of feed.items.slice(0, MAX_ITEMS_PER_SOURCE)) {
-    const url = itemUrl(item);
-    const title = item.title?.trim();
-
-    if (url === null || title === undefined || title.length === 0) {
-      continue;
-    }
-
-    const canonicalUrl = canonicalizeUrl(url);
-    const excerpt = excerptFrom(item.contentSnippet ?? item.summary ?? item.content);
-
-    items.push({
-      sourceId: source.id,
-      title,
-      url,
-      canonicalUrl,
-      author: item.creator ?? item.author ?? null,
-      excerpt,
-      publishedAt: itemPublishedAt(item),
-      pillarScores: scorePillars(source.pillarSlugs, title, excerpt, options),
     });
   }
 

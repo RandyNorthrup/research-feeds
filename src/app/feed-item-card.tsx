@@ -21,9 +21,6 @@ type BaseCardItem = {
 
 type FeedCardItem = BaseCardItem & {
   deterministicScore: number;
-  aiScore: number | null;
-  whyShown: string | null;
-  confidence: number | null;
 };
 
 type SavedCardItem = BaseCardItem & {
@@ -200,9 +197,6 @@ export function FeedItemCard({ canSummarize, item, mode, selectedPillarParam }: 
         </a>
       </h3>
       <p>{item.excerpt}</p>
-      {!isFeedItem(item) || item.whyShown === null ? null : (
-        <p className="why">Why shown: {item.whyShown}</p>
-      )}
       {summary === null ? null : (
         <div className="summary-box" aria-label="AI summary">
           <strong>TLDR</strong>
@@ -220,9 +214,6 @@ export function FeedItemCard({ canSummarize, item, mode, selectedPillarParam }: 
             {slug}
           </span>
         ))}
-        {!isFeedItem(item) || item.confidence === null ? null : (
-          <span className="keyword">confidence {item.confidence}</span>
-        )}
       </p>
       <div className="feedback-row">
         {mode === 'feed' ? (

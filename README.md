@@ -5,7 +5,7 @@ and scholarly sources for professional use.
 
 Research Feeds is a Next.js/SQLite app that ingests official source endpoints,
 dedupes records, maps items to research disciplines, and optionally uses OpenAI
-for discipline classification and article TLDR summaries. It has no account
+for source discovery and article TLDR summaries. It has no account
 system and is designed to run locally or in a localhost-bound Docker container.
 
 ## Source Model
@@ -89,6 +89,19 @@ npm run quality:ci
 `npm run quality:ci` also runs audit, secret scan, e2e, and Lighthouse. E2E and
 Lighthouse need a production build and Playwright Chromium.
 
+## Production Hardening
+
+- Mutating browser routes reject cross-origin requests with an `Origin` header
+  that does not match the app or configured reverse-proxy origin.
+- Work-triggering endpoints use POST. GET on ingestion, source discovery, and
+  source scanning returns `405 Method Not Allowed`.
+- Outbound source, discovery, and article-summary fetches validate public URLs,
+  reject private/reserved DNS targets, and re-check redirects before following
+  them.
+- OpenAI source discovery has no app-level candidate cap. Provider rate limits,
+  model context limits, and invalid responses still fail visibly and are
+  recorded.
+
 ## Environment
 
 Documented in [`.env.example`](.env.example). Important variables:
@@ -100,10 +113,8 @@ Documented in [`.env.example`](.env.example). Important variables:
 | `DATABASE_PATH` | `./data/research-feeds.db` | SQLite database path |
 | `DAILY_REFRESH_TIME` | `06:00` | Scheduled ingestion time |
 | `SOURCE_SCAN_MODEL` | `gpt-5.5` | OpenAI model for source discovery |
-| `SOURCE_SCAN_MAX_CANDIDATES` | `12` | Max validated suggestions per scan |
 | `RETENTION_DAYS` | `30` | Item retention window |
-| `OPENAI_API_KEY` | unset | Optional curation and summary key |
-| `OPENAI_MODEL` | `gpt-5.4-mini` | OpenAI discipline classification model |
+| `OPENAI_API_KEY` | unset | Optional source discovery and summary key |
 | `OPENAI_SUMMARY_MODEL` | `gpt-5.5` | OpenAI article TLDR summary model |
 
 ## Project Structure
@@ -115,7 +126,7 @@ src/lib/sources          source catalog, validation, discovery, OPML, quality
 src/lib/ingestion        source adapters, normalization, persistence
 src/lib/db               SQLite schema and migrations
 src/lib/dashboard        dashboard queries, preferences, feedback
-src/lib/ai               OpenAI curation and article summaries
+src/lib/ai               OpenAI client, key test, article summaries, and sharing
 tests                    unit, integration, e2e
 ```
 

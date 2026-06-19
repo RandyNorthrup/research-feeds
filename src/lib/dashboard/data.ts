@@ -1,9 +1,8 @@
-import { desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { desc, eq, inArray, ne } from 'drizzle-orm';
 
 import { getDb } from '@/lib/db/client';
 import {
   aiArticleSummaries,
-  aiItemScores,
   aiRuns,
   aiUsageEvents,
   ingestionRuns,
@@ -51,9 +50,6 @@ type DashboardItem = {
   publishedAt: string | null;
   pillarSlugs: readonly string[];
   deterministicScore: number;
-  aiScore: number | null;
-  whyShown: string | null;
-  confidence: number | null;
   isSaved: boolean;
   articleSummary: {
     tldr: string;
@@ -120,7 +116,6 @@ export type DashboardData = {
 };
 
 type DashboardOptions = {
-  includeAiFeatures?: boolean;
   feedFilters?: Partial<FeedFilters>;
 };
 
@@ -273,17 +268,10 @@ function matchesSearchKeywords(
   return searchKeywords.every((keyword) => haystack.includes(keyword));
 }
 
-function sortedFeedItems(
-  itemMap: ReadonlyMap<string, DashboardItem>,
-  includeAiFeatures: boolean,
-): DashboardItem[] {
+function sortedFeedItems(itemMap: ReadonlyMap<string, DashboardItem>): DashboardItem[] {
   return Array.from(itemMap.values()).sort((left, right) => {
-    const leftScore = includeAiFeatures
-      ? (left.aiScore ?? left.deterministicScore)
-      : left.deterministicScore;
-    const rightScore = includeAiFeatures
-      ? (right.aiScore ?? right.deterministicScore)
-      : right.deterministicScore;
+    const leftScore = left.deterministicScore;
+    const rightScore = right.deterministicScore;
     if (rightScore !== leftScore) {
       return rightScore - leftScore;
     }
@@ -453,7 +441,6 @@ export function getDashboardData(
 ): DashboardData {
   seedSources();
   const db = getDb();
-  const includeAiFeatures = options.includeAiFeatures ?? true;
   const feedFilters = normalizeFeedFilters(options.feedFilters);
   const feedbackByItem = feedbackSummaries();
   const activeFavoritePillars = getActiveFavoritePillars();
@@ -476,23 +463,15 @@ export function getDashboardData(
             publishedAt: items.publishedAt,
             pillarSlug: itemPillars.pillarSlug,
             pillarScore: itemPillars.score,
-            aiScore: aiItemScores.finalScore,
-            whyShown: aiItemScores.whyShown,
-            confidence: aiItemScores.confidence,
             articleSummaryTldr: aiArticleSummaries.tldr,
             articleSummaryGeneratedAt: aiArticleSummaries.generatedAt,
           })
           .from(items)
           .innerJoin(sources, eq(items.sourceId, sources.id))
           .innerJoin(itemPillars, eq(items.id, itemPillars.itemId))
-          .leftJoin(aiItemScores, eq(items.id, aiItemScores.itemId))
           .leftJoin(aiArticleSummaries, eq(items.id, aiArticleSummaries.itemId))
           .where(inArray(itemPillars.pillarSlug, selectedPillars))
-          .orderBy(
-            includeAiFeatures
-              ? desc(sql`COALESCE(${aiItemScores.finalScore}, ${itemPillars.score})`)
-              : desc(itemPillars.score),
-          )
+          .orderBy(desc(itemPillars.score))
           .all()
           .filter((row) => {
             const feedback = feedbackByItem.get(row.id);
@@ -517,9 +496,6 @@ export function getDashboardData(
         publishedAt: row.publishedAt,
         pillarSlugs: [row.pillarSlug],
         deterministicScore,
-        aiScore: includeAiFeatures ? row.aiScore : null,
-        whyShown: includeAiFeatures ? row.whyShown : null,
-        confidence: includeAiFeatures ? row.confidence : null,
         isSaved: feedback?.isSaved ?? false,
         articleSummary:
           row.articleSummaryTldr === null || row.articleSummaryGeneratedAt === null
@@ -546,7 +522,7 @@ export function getDashboardData(
     .where(eq(sourceHealth.lastStatus, 'success'))
     .all().length;
   const aiRun = latestAiRun();
-  const filteredItems = sortedFeedItems(byId, includeAiFeatures).filter((item) =>
+  const filteredItems = sortedFeedItems(byId).filter((item) =>
     matchesSearchKeywords(item, feedFilters.searchKeywords),
   );
   const paginatedFeed = paginateItems(filteredItems, feedFilters);

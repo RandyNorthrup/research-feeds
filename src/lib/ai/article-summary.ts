@@ -17,6 +17,7 @@ import {
   sources,
 } from '@/lib/db/schema';
 import { recordMetric } from '@/lib/metrics/service';
+import { fetchPublicResource } from '@/lib/http/public-fetch';
 import { validateOfficialSourceUrl } from '@/lib/sources/validation';
 
 const PROMPT_VERSION = 'ai-article-summary-v2';
@@ -39,6 +40,7 @@ const MAX_TLDR_CHARS = 1_800;
 const SCORELESS_ITEM_COUNT = 0;
 const SUMMARY_ITEM_COUNT = 1;
 const OPENAI_SUMMARY_FAILURE_MESSAGE = 'OpenAI article summary request failed.';
+const USER_AGENT = 'ResearchFeeds/0.1 (+local official article summary)';
 
 type ReferenceLink = {
   title: string;
@@ -271,36 +273,32 @@ async function fetchArticleDocument(
   fallbackTitle: string,
 ): Promise<ArticleDocument> {
   const url = validateOfficialSourceUrl(rawUrl);
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), ARTICLE_FETCH_TIMEOUT_MS);
-
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
+  const response = await fetchPublicResource(
+    url,
+    {
       headers: {
         accept: 'text/html,text/plain,application/xhtml+xml',
-        'user-agent': 'InTheKnowBot/0.1 (+local personal article summary)',
+        'user-agent': USER_AGENT,
       },
-    });
+    },
+    ARTICLE_FETCH_TIMEOUT_MS,
+  );
 
-    if (!response.ok) {
-      throw new Error(`Article fetch failed with status ${response.status}.`);
-    }
-
-    const contentType = response.headers.get('content-type') ?? '';
-    const normalizedType = contentType.toLowerCase();
-    if (
-      normalizedType.length > 0 &&
-      !normalizedType.includes('html') &&
-      !normalizedType.includes('text/plain')
-    ) {
-      throw new Error(`Article returned unsupported content type: ${contentType}.`);
-    }
-
-    return extractArticleDocument(await readCappedResponseText(response), url, fallbackTitle);
-  } finally {
-    clearTimeout(timeout);
+  if (!response.ok) {
+    throw new Error(`Article fetch failed with status ${response.status}.`);
   }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  const normalizedType = contentType.toLowerCase();
+  if (
+    normalizedType.length > 0 &&
+    !normalizedType.includes('html') &&
+    !normalizedType.includes('text/plain')
+  ) {
+    throw new Error(`Article returned unsupported content type: ${contentType}.`);
+  }
+
+  return extractArticleDocument(await readCappedResponseText(response), url, fallbackTitle);
 }
 
 function ensurePromptVersion(now: string): void {

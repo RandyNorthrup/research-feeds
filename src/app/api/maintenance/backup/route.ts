@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl } from '@/lib/http/redirect';
 import { createDatabaseBackup, latestBackupRuns, pruneOldBackups } from '@/lib/maintenance/backup';
 
@@ -10,6 +11,11 @@ export function GET() {
 }
 
 export function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const summary = createDatabaseBackup();
   const pruned = pruneOldBackups();
   const redirectUrl = appRedirectUrl(request);

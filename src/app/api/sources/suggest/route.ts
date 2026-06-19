@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 import { createSourceSuggestions } from '@/lib/sources/suggestions';
 
@@ -17,6 +18,11 @@ function formPillars(formData: FormData): readonly string[] {
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const formData = await request.formData();
   const redirectUrl = appRedirectUrl(request);
 

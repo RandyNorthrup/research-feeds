@@ -1,14 +1,17 @@
 import { NextResponse } from 'next/server';
 
-import { runAiCuration } from '@/lib/ai/curation';
 import { getEnv } from '@/lib/config/env';
-import { getAppSettings } from '@/lib/dashboard/preferences';
+import { methodNotAllowed, rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl } from '@/lib/http/redirect';
 import { ingestSources, pruneOldItems } from '@/lib/ingestion/service';
 import { PILLARS } from '@/lib/pillars/catalog';
 
 const REDIRECT_STATUS = 303;
 const EMPTY_PILLARS_PARAM = 'none';
+
+function wantsJson(request: Request): boolean {
+  return request.headers.get('accept')?.includes('application/json') ?? false;
+}
 
 function pillarSlugsFromFormValue(
   rawPillars: FormDataEntryValue | null,
@@ -25,33 +28,35 @@ function pillarSlugsFromFormValue(
   return rawPillars.split(',').filter((pillarSlug) => knownPillars.has(pillarSlug));
 }
 
-async function maybeRunAiCuration() {
-  return getAppSettings().openAiApiKeyReady ? await runAiCuration() : null;
-}
-
-export async function POST(request: Request) {
-  const formData = await request.formData();
-  const pillarSlugs = pillarSlugsFromFormValue(formData.get('pillars'));
+async function ingestAndPrune(pillarSlugs?: readonly string[]) {
   const summary =
     pillarSlugs === undefined ? await ingestSources() : await ingestSources({ pillarSlugs });
   pruneOldItems(getEnv().RETENTION_DAYS);
-  const aiSummary = await maybeRunAiCuration();
+
+  return summary;
+}
+
+export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
+  if (wantsJson(request)) {
+    return NextResponse.json(await ingestAndPrune());
+  }
+
+  const formData = await request.formData();
+  const pillarSlugs = pillarSlugsFromFormValue(formData.get('pillars'));
+  const summary = await ingestAndPrune(pillarSlugs);
 
   const redirectUrl = appRedirectUrl(request);
   redirectUrl.searchParams.set('ingest', summary.status);
   redirectUrl.searchParams.set('found', String(summary.itemsFound));
-  if (aiSummary !== null) {
-    redirectUrl.searchParams.set('ai', aiSummary.status);
-    redirectUrl.searchParams.set('scored', String(aiSummary.itemsScored));
-  }
 
   return NextResponse.redirect(redirectUrl, REDIRECT_STATUS);
 }
 
-export async function GET() {
-  const summary = await ingestSources();
-  pruneOldItems(getEnv().RETENTION_DAYS);
-  const aiSummary = await maybeRunAiCuration();
-
-  return NextResponse.json({ ...summary, ai: aiSummary });
+export function GET() {
+  return methodNotAllowed('POST');
 }

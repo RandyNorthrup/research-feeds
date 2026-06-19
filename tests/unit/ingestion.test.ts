@@ -1,10 +1,30 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchFeedSource, parseRetryAfterMs } from '@/lib/ingestion/feed-adapter';
 import { canonicalizeUrl, excerptFrom, scorePillars } from '@/lib/ingestion/normalize';
-import { SourceUrlValidationError, validateOfficialSourceUrl } from '@/lib/sources/validation';
+import {
+  isBlockedResolvedAddress,
+  SourceUrlValidationError,
+  validateOfficialSourceUrl,
+} from '@/lib/sources/validation';
+
+const lookupMock = vi.hoisted(() => vi.fn());
+
+vi.mock('node:dns/promises', () => ({
+  lookup: lookupMock,
+}));
 
 const SOURCE_PILLAR_SCORE = 100;
+const PUBLIC_TEST_RECORDS = [{ address: '93.184.216.34', family: 4 }];
+
+beforeEach(() => {
+  lookupMock.mockResolvedValue(PUBLIC_TEST_RECORDS);
+});
+
+afterEach(() => {
+  lookupMock.mockReset();
+  vi.unstubAllGlobals();
+});
 
 describe('source URL validation', () => {
   it('accepts official https source URLs', () => {
@@ -21,13 +41,18 @@ describe('source URL validation', () => {
       SourceUrlValidationError,
     );
   });
+
+  it('rejects resolved private and reserved addresses', () => {
+    expect(isBlockedResolvedAddress('10.0.0.1')).toBe(true);
+    expect(isBlockedResolvedAddress('100.64.1.1')).toBe(true);
+    expect(isBlockedResolvedAddress('198.18.0.1')).toBe(true);
+    expect(isBlockedResolvedAddress('224.0.0.1')).toBe(true);
+    expect(isBlockedResolvedAddress('fd00::1')).toBe(true);
+    expect(isBlockedResolvedAddress('93.184.216.34')).toBe(false);
+  });
 });
 
 describe('item normalization', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it('removes tracking params from canonical URLs', () => {
     expect(canonicalizeUrl('https://example.com/post?utm_source=test&b=2&a=1#top')).toBe(
       'https://example.com/post?a=1&b=2',
@@ -101,6 +126,45 @@ describe('item normalization', () => {
       publishedAt: '2026-06-18T00:00:00.000Z',
     });
     expect(items[0]?.pillarScores.map((score) => score.pillarSlug)).toContain('biology-biotech');
+  });
+
+  it('repairs official RSS with bare ampersands in text fields', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Copernicus fixture</title>
+    <item>
+      <title>Fast & efficient model</title>
+      <link>https://doi.org/10.5194/gmd-fixture</link>
+      <guid>https://doi.org/10.5194/gmd-fixture</guid>
+      <description>Model is fast & efficient for climate simulation.</description>
+      <pubDate>Fri, 19 Jun 2026 07:30:05 +0200</pubDate>
+    </item>
+  </channel>
+</rss>`,
+          { status: 200, headers: { 'content-type': 'application/rss+xml' } },
+        ),
+      ),
+    );
+
+    const items = await fetchFeedSource({
+      id: 'copernicus-gmd',
+      name: 'Geoscientific Model Development',
+      url: 'https://gmd.copernicus.org/xml/rss2_0.xml',
+      kind: 'rss',
+      pillarSlugs: ['earth-geoscience'],
+    });
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      title: 'Fast & efficient model',
+      excerpt: 'Model is fast & efficient for climate simulation.',
+      canonicalUrl: 'https://doi.org/10.5194/gmd-fixture',
+    });
   });
 });
 

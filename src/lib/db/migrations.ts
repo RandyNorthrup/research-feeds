@@ -146,20 +146,6 @@ const MIGRATIONS: readonly Migration[] = [
         error_message TEXT
       );
 
-      CREATE TABLE IF NOT EXISTS ai_item_scores (
-        item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
-        run_id TEXT NOT NULL REFERENCES ai_runs(id) ON DELETE CASCADE,
-        relevance_score INTEGER NOT NULL,
-        novelty_score INTEGER NOT NULL,
-        quality_score INTEGER NOT NULL,
-        final_score INTEGER NOT NULL,
-        confidence INTEGER NOT NULL,
-        why_shown TEXT NOT NULL,
-        risk_flags_json TEXT NOT NULL,
-        pillar_slugs_json TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
       CREATE TABLE IF NOT EXISTS owner_feedback (
         id TEXT PRIMARY KEY,
         item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
@@ -432,6 +418,13 @@ const MIGRATIONS: readonly Migration[] = [
       CREATE UNIQUE INDEX IF NOT EXISTS sources_url_unique ON sources(url);
       CREATE INDEX IF NOT EXISTS sources_enabled_idx ON sources(is_enabled);
       CREATE INDEX IF NOT EXISTS sources_cooldown_until_idx ON sources(cooldown_until);
+    `,
+  },
+  {
+    id: '011_remove_ai_item_scores',
+    schemaAlreadyApplied: (sqlite) => !tableExists(sqlite, 'ai_item_scores'),
+    sql: `
+      DROP TABLE ai_item_scores;
     `,
   },
 ];

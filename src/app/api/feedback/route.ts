@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { clearSavedFeedback, isFeedbackAction, recordFeedback } from '@/lib/dashboard/feedback';
+import { rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl } from '@/lib/http/redirect';
 
 const REDIRECT_STATUS = 303;
@@ -12,6 +13,11 @@ function formText(formData: FormData, name: string): string | null {
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const formData = await request.formData();
   const wantsJson = request.headers.get('accept')?.includes('application/json') ?? false;
   const itemId = formData.get('itemId');

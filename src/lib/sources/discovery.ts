@@ -1,10 +1,12 @@
 import * as cheerio from 'cheerio';
 
+import { fetchPublicResource } from '@/lib/http/public-fetch';
 import { validateOfficialSourceUrl } from '@/lib/sources/validation';
 
 const DISCOVERY_TIMEOUT_MS = 15_000;
 const MAX_HTML_BYTES = 1_000_000;
 const MAX_DISCOVERED_FEEDS = 10;
+const USER_AGENT = 'ResearchFeeds/0.1 (+local official source discovery)';
 const FEED_MIME_TYPES = new Set([
   'application/rss+xml',
   'application/atom+xml',
@@ -26,34 +28,28 @@ function isFeedType(value: string): boolean {
 }
 
 async function fetchHtml(url: URL): Promise<string> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS);
-
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
+  const response = await fetchPublicResource(
+    url,
+    {
       headers: {
         accept: 'text/html,application/xhtml+xml',
-        'user-agent': 'InTheKnowBot/0.1 (+local personal feed discovery)',
+        'user-agent': USER_AGENT,
       },
-    });
+    },
+    DISCOVERY_TIMEOUT_MS,
+  );
 
-    if (!response.ok) {
-      throw new Error(`Discovery request failed with status ${response.status}`);
-    }
-
-    const contentType = response.headers.get('content-type') ?? '';
-    if (!contentType.toLowerCase().includes('html')) {
-      throw new Error(
-        `Discovery URL did not return HTML: ${contentType || 'unknown content type'}`,
-      );
-    }
-
-    const html = await response.text();
-    return html.slice(0, MAX_HTML_BYTES);
-  } finally {
-    clearTimeout(timeout);
+  if (!response.ok) {
+    throw new Error(`Discovery request failed with status ${response.status}`);
   }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('html')) {
+    throw new Error(`Discovery URL did not return HTML: ${contentType || 'unknown content type'}`);
+  }
+
+  const html = await response.text();
+  return html.slice(0, MAX_HTML_BYTES);
 }
 
 export async function discoverFeeds(rawUrl: string): Promise<readonly DiscoveredFeed[]> {

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { ensureArticleShareEmail } from '@/lib/ai/article-share';
+import { rejectCrossOriginMutation } from '@/lib/http/request-guard';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Article share failed.';
@@ -20,6 +21,11 @@ async function safeFormData(request: Request): Promise<FormData | null> {
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const formData = await safeFormData(request);
   if (formData === null) {
     return NextResponse.json({ error: 'Invalid form data.' }, { status: 400 });

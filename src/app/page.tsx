@@ -143,20 +143,9 @@ function statusNotification(
   const explicitMessage = typeof params.message === 'string' ? params.message : null;
 
   if (typeof params.ingest === 'string') {
-    const aiStatus =
-      typeof params.ai === 'string'
-        ? ` AI curation ${params.ai}; scored ${String(params.scored ?? '0')} items.`
-        : '';
     return {
-      message: `Ingestion ${params.ingest}. Found ${String(params.found ?? '0')} items.${aiStatus}`,
+      message: `Ingestion ${params.ingest}. Found ${String(params.found ?? '0')} items.`,
       tone: statusTone(params.ingest),
-    };
-  }
-
-  if (typeof params.ai === 'string') {
-    return {
-      message: `AI curation ${params.ai}. Scored ${String(params.scored ?? '0')} items.`,
-      tone: statusTone(params.ai),
     };
   }
 
@@ -361,7 +350,7 @@ function latestAiDetail(run: DashboardData['latestAiRun']): string {
   const costText = cost === null ? '' : `, about ${cost}`;
   const errorText =
     run.errorMessage === null || run.status !== 'failed' ? '' : `, ${run.errorMessage}`;
-  return `${run.itemsScored} scored on ${run.model}${tokenText}${costText}${errorText}`;
+  return `${run.itemsScored} processed on ${run.model}${tokenText}${costText}${errorText}`;
 }
 
 export default async function HomePage({ searchParams }: HomePageProps) {
@@ -381,7 +370,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     pillars: group.pillars.map((pillar) => ({ name: pillar.name, slug: pillar.slug })),
   }));
   const dashboard = getDashboardData(selectedPillars, {
-    includeAiFeatures: appSettings.openAiApiKeyReady,
     feedFilters: requestedFeedFilters,
   });
   const activeFeedFilters = {

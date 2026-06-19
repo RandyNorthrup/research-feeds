@@ -145,8 +145,11 @@ async function runIngestion(trigger) {
 
   try {
     const response = await fetch(ingestUrl, {
-      method: 'GET',
+      method: 'POST',
       signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+      },
     });
     if (!response.ok) {
       log('error', 'worker.ingest.failed', { status: response.status, trigger });
@@ -169,8 +172,11 @@ async function runSourceScan(trigger) {
 
   try {
     const response = await fetch(sourceScanUrl, {
-      method: 'GET',
+      method: 'POST',
       signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+      },
     });
     if (!response.ok) {
       log('error', 'worker.source_scan.failed', { status: response.status, trigger });

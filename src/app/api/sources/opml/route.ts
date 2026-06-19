@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 import { exportOpml, importOpml } from '@/lib/sources/manage';
 
@@ -22,6 +23,11 @@ export function GET() {
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const formData = await request.formData();
   const opml = formData.get('opml');
   const summary =

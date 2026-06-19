@@ -119,7 +119,7 @@ describe('database seed', () => {
         promptVersion: 'test',
         itemsAttempted: 0,
         itemsScored: 0,
-        errorMessage: 'AI daily item limit reached.',
+        errorMessage: 'AI run skipped.',
       })
       .run();
 
@@ -220,15 +220,12 @@ describe('database seed', () => {
     }
 
     const pageOne = getDashboardData(['artificial-intelligence', 'machine-learning'], {
-      includeAiFeatures: false,
       feedFilters: { page: 1, pageSize: 10, searchKeywords: ['needle'] },
     });
     const pageTwo = getDashboardData(['artificial-intelligence', 'machine-learning'], {
-      includeAiFeatures: false,
       feedFilters: { page: 2, pageSize: 10, searchKeywords: ['needle'] },
     });
     const pageThree = getDashboardData(['artificial-intelligence', 'machine-learning'], {
-      includeAiFeatures: false,
       feedFilters: { page: 3, pageSize: 10, searchKeywords: ['needle'] },
     });
     const allIds = [...pageOne.items, ...pageTwo.items, ...pageThree.items].map((item) => item.id);
@@ -278,11 +275,9 @@ describe('database seed', () => {
     }
 
     const pageOne = getDashboardData(['artificial-intelligence'], {
-      includeAiFeatures: false,
       feedFilters: { page: 1, pageSize: 10, searchKeywords: ['saved needle'] },
     });
     const pageTwo = getDashboardData(['artificial-intelligence'], {
-      includeAiFeatures: false,
       feedFilters: { page: 2, pageSize: 10, searchKeywords: ['saved needle'] },
     });
 

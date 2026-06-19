@@ -14,6 +14,12 @@ import {
   createSourceScanSuggestionsFromCandidates,
 } from '@/lib/sources/ai-scan';
 
+const lookupMock = vi.hoisted(() => vi.fn());
+
+vi.mock('node:dns/promises', () => ({
+  lookup: lookupMock,
+}));
+
 const FEED_XML = `<?xml version="1.0" encoding="UTF-8" ?>
 <rss version="2.0">
   <channel>
@@ -30,6 +36,7 @@ const FEED_XML = `<?xml version="1.0" encoding="UTF-8" ?>
 const REPEATED_FAILURES = 3;
 const LOW_FAILURES = 2;
 const INITIAL_ITEMS_SEEN = 0;
+const PUBLIC_TEST_RECORDS = [{ address: '93.184.216.34', family: 4 }];
 let tempDir: string;
 
 function insertFailingSource({
@@ -79,6 +86,8 @@ function insertFailingSource({
 describe('weekly source scan suggestions', () => {
   beforeEach(() => {
     tempDir = mkdtempSync(path.join(os.tmpdir(), 'research-feeds-source-scan-'));
+    lookupMock.mockReset();
+    lookupMock.mockResolvedValue(PUBLIC_TEST_RECORDS);
     vi.stubEnv('DATABASE_PATH', path.join(tempDir, 'test.db'));
     resetEnvForTests();
     vi.stubGlobal(

@@ -7,6 +7,7 @@ import {
   setMuteRuleEnabled,
   type PreferenceMutationSummary,
 } from '@/lib/dashboard/preferences';
+import { rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 
 const REDIRECT_STATUS = 303;
@@ -41,6 +42,11 @@ function redirectFromForm(
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const formData = await request.formData();
   const action = formData.get('intent');
 

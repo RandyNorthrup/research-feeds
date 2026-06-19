@@ -20,7 +20,7 @@ export async function testConfiguredOpenAiApiKey(): Promise<OpenAiKeyTestSummary
 
   try {
     await openai.responses.create({
-      model: getEnv().OPENAI_MODEL,
+      model: getEnv().OPENAI_SUMMARY_MODEL,
       input: OPENAI_TEST_INPUT,
       max_output_tokens: OPENAI_TEST_MAX_OUTPUT_TOKENS,
     });

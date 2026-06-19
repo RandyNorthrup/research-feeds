@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { generateArticleSummary, getArticleSummary } from '@/lib/ai/article-summary';
+import { rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl } from '@/lib/http/redirect';
 
 const REDIRECT_STATUS = 303;
@@ -29,6 +30,11 @@ function formBoolean(formData: FormData, name: string): boolean {
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const formData = await request.formData();
   const wantsJson = request.headers.get('accept')?.includes('application/json') ?? false;
   const itemId = formText(formData, 'itemId');

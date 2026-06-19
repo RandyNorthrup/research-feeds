@@ -4,11 +4,10 @@ import { eq } from 'drizzle-orm';
 
 import { getDb } from '@/lib/db/client';
 import { runMigrations } from '@/lib/db/migrations';
-import { aiItemScores, itemPillars, items, sources } from '@/lib/db/schema';
+import { itemPillars, items, sources } from '@/lib/db/schema';
 import { upsertOwnerSource } from '@/lib/sources/manage';
 
 const LIVE_E2E_ENABLED = process.env.LIVE_E2E === 'true' && Boolean(process.env.OPENAI_API_KEY);
-const MIN_LIVE_ITEMS = 1;
 const LIVE_TEST_TIMEOUT_MS = 120_000;
 const LIVE_REQUEST_TIMEOUT_MS = 90_000;
 const E2E_DATABASE_PATH = 'test-results/e2e-runtime/research-feeds.db';
@@ -82,28 +81,6 @@ function seedSummaryFixture() {
 
   return { itemId, title };
 }
-
-test('curates a seeded official article item with OpenAI', async ({ request }) => {
-  await verifyOpenAiKey(request);
-  const fixture = seedSummaryFixture();
-
-  const aiResponse = await request.get('/api/ai/curate', { timeout: LIVE_REQUEST_TIMEOUT_MS });
-  expect(aiResponse.ok()).toBeTruthy();
-  const aiBody = (await aiResponse.json()) as {
-    status: string;
-    itemsScored: number;
-    errorMessage: string | null;
-  };
-  expect(aiBody.errorMessage).toBeNull();
-  expect(aiBody.status).toBe('success');
-  expect(aiBody.itemsScored).toBeGreaterThanOrEqual(MIN_LIVE_ITEMS);
-  const score = getDb()
-    .select({ itemId: aiItemScores.itemId })
-    .from(aiItemScores)
-    .where(eq(aiItemScores.itemId, fixture.itemId))
-    .get();
-  expect(score?.itemId).toBe(fixture.itemId);
-});
 
 test('summarizes an official article with OpenAI', async ({ page, request }) => {
   await verifyOpenAiKey(request);

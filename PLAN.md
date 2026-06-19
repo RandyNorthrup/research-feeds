@@ -57,11 +57,19 @@ Implemented in this session:
   feeds, society feeds, and agency report feeds.
 - Article TLDR summaries use `OPENAI_SUMMARY_MODEL`, defaulting to `gpt-5.5`,
   with a larger professional summary target of 120-180 words.
+- OpenAI feed-item curation/classification has been removed. Feed ranking uses
+  deterministic source/pillar/feedback signals; OpenAI remains for article
+  summaries and source discovery.
 - Social/consumer/public-news source kinds removed from the database schema and
   TypeScript source kind model.
 - bioRxiv/medRxiv JSON API ingestion added as first non-RSS source adapters.
 - Catalog tests updated to require official-source coverage and reject social,
   consumer, generic public-news, and old feed kinds.
+- Production hardening added same-origin mutation guards, POST-only work
+  endpoints, public-DNS/redirect checks for outbound source fetches, and tolerant
+  RSS parsing for official feeds with bare ampersands.
+- OpenAI source discovery no longer applies an app-level candidate cap. Provider
+  limits can still fail visibly.
 
 ## Source Policy
 
@@ -133,6 +141,19 @@ Verified gates:
 - Secret scan found no leaks.
 - `npm audit --audit-level=high` passed, with moderate transitive advisories
   still reported in the Next/PostCSS/Lighthouse/OpenTelemetry dependency chain.
+
+Production-hardening certification from the current session:
+
+- `npm run quality:ci` passed after hardening and OpenAI curation removal.
+- Unit: 58 passed.
+- Integration: 17 passed.
+- E2E: 17 passed; 1 live OpenAI summary test skipped when no live key was
+  configured.
+- Lighthouse: performance 99, accessibility 100, best practices 100.
+- Secret scan found no leaks.
+- `npm audit --audit-level=high` passed, with the same moderate transitive
+  advisories still reported in the Next/PostCSS/Lighthouse/OpenTelemetry
+  dependency chain.
 
 Previous upstream certification no longer applies because the product scope,
 source catalog, source kinds, and tests changed.

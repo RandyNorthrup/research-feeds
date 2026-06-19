@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { rejectCrossOriginMutation } from '@/lib/http/request-guard';
 import { appRedirectUrl, applyReturnView } from '@/lib/http/redirect';
 import { pauseLowQualitySources } from '@/lib/sources/quality';
 
@@ -13,6 +14,11 @@ function isBulkAction(value: FormDataEntryValue | null): value is BulkAction {
 }
 
 export async function POST(request: Request) {
+  const blocked = rejectCrossOriginMutation(request);
+  if (blocked !== null) {
+    return blocked;
+  }
+
   const formData = await request.formData();
   const action = formData.get('intent');
   const summary = isBulkAction(action)
