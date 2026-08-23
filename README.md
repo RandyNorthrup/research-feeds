@@ -151,3 +151,9 @@ If host port 3000 is already in use:
 ```bash
 APP_HOST_PORT=3001 docker compose up --build
 ```
+
+## Support this project
+
+If this project saves you time, you can
+[buy me a coffee](https://www.paypal.com/donate/?hosted_button_id=Q9VC7B42R7K82)
+via PayPal. Thank you!
